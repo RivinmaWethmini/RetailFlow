@@ -1,0 +1,35 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: velnora-postgres
+    restart: unless-stopped
+    mem_limit: 256m
+    command:
+      - postgres
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=32MB
+      - -c
+      - effective_cache_size=128MB
+      - -c
+      - max_connections=30
+    environment:
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-velnora_owner}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:-velnora_owner_local_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-velnora}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - velnora_pgdata:/var/lib/postgresql/data
+      - ./velnora-api/docker/postgres/init-roles.sql:/docker-entrypoint-initdb.d/01-init-roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_ADMIN_USER:-velnora_owner} -d ${POSTGRES_DB:-velnora}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  velnora_pgdata:

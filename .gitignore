@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Build & runtime outputs
+.next/
+out/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Local environment secrets (NEVER commit)
+.env
+.env.local
+.env.*.local
+
+# Test & local DB artifacts
+.pg-test-data/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
