@@ -205,3 +205,27 @@ export async function apiRequest<T>(
 
   return parseResponse<T>(res);
 }
+
+/** Downloads an authenticated text/CSV response using in-memory Bearer auth with single 401 refresh retry. */
+export async function apiDownloadText(path: string, _retried = false): Promise<string> {
+  const headers: Record<string, string> = {};
+  if (inMemoryAccessToken) headers["Authorization"] = `Bearer ${inMemoryAccessToken}`;
+
+  const res = await fetch(`${API_BASE_URL}${path}`, {
+    method: "GET",
+    credentials: "include",
+    headers,
+  });
+
+  if (res.status === 401 && !_retried) {
+    const refreshed = await refreshAuthSession();
+    if (refreshed?.accessToken) {
+      return apiDownloadText(path, true);
+    }
+  }
+
+  if (!res.ok) {
+    throw new ApiError(res.status, "DOWNLOAD_FAILED", `Export failed (${res.status})`);
+  }
+  return res.text();
+}

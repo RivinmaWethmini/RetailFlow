@@ -1,18 +1,38 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, CheckCircle2, Lock, Settings, ShieldAlert, Sparkles } from "lucide-react";
 import { Badge, Panel } from "@/components/ui/kit";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { useAuth } from "@/features/auth/auth-context";
 import { Kpi } from "./common";
+import { catalogApi, type WorkspaceInventorySummary } from "./catalog-api";
 
 /**
- * Authenticated Overview for real tenants (Phase 3.2).
- * NEVER displays fictional demo customers, revenue, orders or stock as the tenant's business data.
+ * Authenticated Overview for real tenants (Phase 3.2 + 3.3).
+ * Fetches live PostgreSQL catalog/inventory metrics; NEVER displays fictional demo records.
  */
 export function WorkspaceOverview() {
   const { session, hasPermission } = useAuth();
+  const [summary, setSummary] = useState<WorkspaceInventorySummary | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (!session || !hasPermission("inventory.read")) return;
+    catalogApi
+      .getSummary()
+      .then((data) => {
+        if (active) setSummary(data);
+      })
+      .catch(() => {
+        if (active) setSummary(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [session?.activeTenant.id, session, hasPermission]);
+
   if (!session) return null;
 
   const t = session.activeTenant;
@@ -26,24 +46,40 @@ export function WorkspaceOverview() {
             <h2 className="display-md mt-2">Welcome, {session.user.fullName}.</h2>
             <p className="mt-2 max-w-2xl text-sm text-ivory/75">
               You are signed into <strong className="text-ivory">{t.name}</strong> ({t.category} · {t.country} · {t.currency} · {t.timezone}) as{" "}
-              <strong className="text-champagne">{session.role.name}</strong>. Your workspace is empty and isolated by PostgreSQL Row-Level Security — no fictional demo data is mixed into your account.
+              <strong className="text-champagne">{session.role.name}</strong>. All records here are live PostgreSQL data isolated by Row-Level Security — zero fictional demo data is mixed into your account.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <ButtonLink href="/app/settings" variant="champagne" size="sm">
-              <Settings className="size-4" aria-hidden /> Manage settings
+            <ButtonLink href="/app/products" variant="champagne" size="sm">
+              Manage catalog
+            </ButtonLink>
+            <ButtonLink href="/app/settings" variant="outline" size="sm" className="border-ivory/35 text-ivory hover:border-ivory hover:bg-ivory/10">
+              <Settings className="size-4" aria-hidden /> Settings
             </ButtonLink>
             <ButtonLink href="/demo/app" variant="outline" size="sm" className="border-ivory/35 text-ivory hover:border-ivory hover:bg-ivory/10">
-              Open sample demo <ArrowUpRight className="size-4" aria-hidden />
+              Sample demo <ArrowUpRight className="size-4" aria-hidden />
             </ButtonLink>
           </div>
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label={`Net sales (${t.currency})`} value={`${t.currency} 0`} sub="No recorded sales yet" />
-        <Kpi label="Products & SKUs" value="0" sub="Catalog API arrives in Phase 3.3" />
-        <Kpi label="Orders" value="0" sub="Order API arrives in Phase 3.3" />
+        <Kpi label={`Net sales (${t.currency})`} value={`${t.currency} 0`} sub="POS checkout arrives in Phase 3.4" />
+        <Kpi
+          label="Products & SKUs"
+          value={`${summary?.totalProducts ?? 0} / ${summary?.activeVariants ?? 0}`}
+          sub={`${summary?.totalUnitsOnHand ?? 0} units across ${summary?.totalLocations ?? 1} location(s)`}
+        />
+        <Kpi
+          label="Suppliers & Alerts"
+          value={summary?.totalSuppliers ?? 0}
+          sub={
+            (summary?.lowStockCount ?? 0) > 0
+              ? `${summary?.lowStockCount} low-stock SKU alert(s)`
+              : "All tracked SKUs healthy"
+          }
+          tone={(summary?.lowStockCount ?? 0) > 0 ? "bad" : "good"}
+        />
         <Kpi label="Granted permissions" value={session.permissions.length} sub={`Role: ${session.role.name}`} tone="good" />
       </div>
 
@@ -60,14 +96,19 @@ export function WorkspaceOverview() {
             <li className="flex items-start gap-3 py-3">
               <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald" aria-hidden />
               <div>
-                <p className="font-medium">Role-based access active ({session.role.name})</p>
-                <p className="text-xs text-muted">All endpoints enforce server-side JWT verification, membership status, and RBAC permissions.</p>
+                <p className="font-medium">Product Catalog, Suppliers &amp; Inventory Ledger active</p>
+                <p className="text-xs text-muted">Create products, variants, suppliers, stock receipts, and track low-stock reorder recommendations.</p>
+                <div className="mt-1.5 flex flex-wrap gap-3 text-xs font-semibold text-emerald">
+                  <Link href="/app/products" className="underline">Products →</Link>
+                  <Link href="/app/inventory" className="underline">Inventory →</Link>
+                  <Link href="/app/suppliers" className="underline">Suppliers →</Link>
+                </div>
               </div>
             </li>
             <li className="flex items-start gap-3 py-3 last:pb-0">
               <Sparkles className="mt-0.5 size-4 shrink-0 text-emerald" aria-hidden />
               <div className="flex-1">
-                <p className="font-medium">Review business & security settings</p>
+                <p className="font-medium">Review business &amp; security settings</p>
                 <p className="text-xs text-muted">
                   {hasPermission("settings.manage")
                     ? "Configure tax rate, low-stock threshold, active sessions, and audit logs."
@@ -84,16 +125,16 @@ export function WorkspaceOverview() {
         <Panel title="Module rollout status">
           <ul className="divide-y divide-line p-4 text-sm">
             <li className="flex items-center justify-between gap-2 py-2.5 first:pt-0">
-              <span>Authentication, Tenant Isolation & RBAC</span>
+              <span>Authentication, Tenant Isolation &amp; RBAC</span>
               <Badge tone="good">Live (Phase 3.2)</Badge>
             </li>
             <li className="flex items-center justify-between gap-2 py-2.5">
-              <span>Product Catalog, Variants, Inventory & Suppliers</span>
-              <Badge tone="gold">Phase 3.3</Badge>
+              <span>Product Catalog, Variants, Inventory &amp; Suppliers</span>
+              <Badge tone="good">Live (Phase 3.3)</Badge>
             </li>
             <li className="flex items-center justify-between gap-2 py-2.5">
-              <span>POS Checkout, Orders, Delivery & Finance</span>
-              <Badge tone="neutral">Phase 3.4</Badge>
+              <span>POS Checkout, Orders, Delivery &amp; Finance</span>
+              <Badge tone="gold">Phase 3.4</Badge>
             </li>
             <li className="flex items-center justify-between gap-2 py-2.5 last:pb-0">
               <span>Interactive Sample Sandbox (Fictional Data)</span>

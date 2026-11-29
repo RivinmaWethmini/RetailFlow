@@ -26,6 +26,30 @@ enum MembershipStatus {
   SUSPENDED
 }
 
+enum ProductStatus {
+  ACTIVE
+  DRAFT
+  ARCHIVED
+}
+
+enum LocationType {
+  STORE
+  WAREHOUSE
+  ONLINE
+}
+
+enum StockMovementType {
+  OPENING_BALANCE
+  STOCK_RECEIPT
+  ADJUSTMENT_IN
+  ADJUSTMENT_OUT
+  DAMAGE
+  RETURN_IN
+  TRANSFER_IN
+  TRANSFER_OUT
+  SALE_DEDUCTION
+}
+
 model Tenant {
   id                String       @id @default(uuid()) @db.Uuid
   slug              String       @unique @db.VarChar(80)
@@ -47,6 +71,13 @@ model Tenant {
   memberships          TenantMembership[]
   refreshTokenSessions RefreshTokenSession[]
   auditLogs            AuditLog[]
+  productCategories    ProductCategory[]
+  suppliers            Supplier[]
+  products             Product[]
+  productVariants      ProductVariant[]
+  inventoryLocations   InventoryLocation[]
+  inventoryBalances    InventoryBalance[]
+  stockMovements       StockMovement[]
 
   @@index([status])
   @@map("tenants")
@@ -68,6 +99,7 @@ model User {
   memberships          TenantMembership[]
   refreshTokenSessions RefreshTokenSession[]
   auditLogs            AuditLog[]
+  stockMovements       StockMovement[]
 
   @@index([status])
   @@map("users")
@@ -187,4 +219,187 @@ model AuditLog {
   @@index([tenantId, createdAt(sort: Desc)])
   @@index([tenantId, resourceType, resourceId])
   @@map("audit_logs")
+}
+
+// ============================================================================
+// Phase 3.3 — Product Catalog, Variants, Suppliers & Inventory Ledger
+// All tables enforce PostgreSQL FORCE ROW LEVEL SECURITY and composite tenant FKs.
+// ============================================================================
+
+model ProductCategory {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  parentId    String?  @map("parent_id") @db.Uuid
+  name        String   @db.VarChar(120)
+  slug        String   @db.VarChar(120)
+  description String?  @db.VarChar(400)
+  sortOrder   Int      @default(0) @map("sort_order")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  parent   ProductCategory?  @relation("CategoryTree", fields: [tenantId, parentId], references: [tenantId, id], onDelete: Restrict)
+  children ProductCategory[] @relation("CategoryTree")
+  products Product[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, slug])
+  @@index([tenantId, isActive])
+  @@map("product_categories")
+}
+
+model Supplier {
+  id               String   @id @default(uuid()) @db.Uuid
+  tenantId         String   @map("tenant_id") @db.Uuid
+  code             String   @db.VarChar(40)
+  name             String   @db.VarChar(160)
+  contactName      String?  @map("contact_name") @db.VarChar(120)
+  email            String?  @db.VarChar(255)
+  phone            String?  @db.VarChar(40)
+  address          String?  @db.VarChar(400)
+  paymentTermsDays Int      @default(30) @map("payment_terms_days")
+  leadTimeDays     Int      @default(7) @map("lead_time_days")
+  notes            String?  @db.VarChar(1000)
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  products       Product[]
+  stockMovements StockMovement[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, code])
+  @@index([tenantId, isActive])
+  @@map("suppliers")
+}
+
+model Product {
+  id              String        @id @default(uuid()) @db.Uuid
+  tenantId        String        @map("tenant_id") @db.Uuid
+  categoryId      String?       @map("category_id") @db.Uuid
+  supplierId      String?       @map("supplier_id") @db.Uuid
+  name            String        @db.VarChar(180)
+  slug            String        @db.VarChar(180)
+  description     String?       @db.VarChar(2000)
+  brand           String?       @db.VarChar(100)
+  unit            String        @default("pcs") @db.VarChar(30)
+  status          ProductStatus @default(ACTIVE)
+  taxRateOverride Decimal?      @map("tax_rate_override") @db.Decimal(5, 2)
+  trackInventory  Boolean       @default(true) @map("track_inventory")
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant   Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  category ProductCategory? @relation(fields: [tenantId, categoryId], references: [tenantId, id], onDelete: Restrict)
+  supplier Supplier?        @relation(fields: [tenantId, supplierId], references: [tenantId, id], onDelete: Restrict)
+  variants ProductVariant[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, slug])
+  @@index([tenantId, status])
+  @@index([tenantId, categoryId])
+  @@index([tenantId, supplierId])
+  @@map("products")
+}
+
+model ProductVariant {
+  id              String   @id @default(uuid()) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  productId       String   @map("product_id") @db.Uuid
+  sku             String   @db.VarChar(80)
+  barcode         String?  @db.VarChar(80)
+  name            String   @db.VarChar(160)
+  optionValues    Json     @default("{}") @map("option_values") @db.JsonB
+  costPrice       Decimal  @default(0) @map("cost_price") @db.Decimal(12, 2)
+  sellingPrice    Decimal  @default(0) @map("selling_price") @db.Decimal(12, 2)
+  compareAtPrice  Decimal? @map("compare_at_price") @db.Decimal(12, 2)
+  reorderPoint    Int      @default(5) @map("reorder_point")
+  reorderQuantity Int      @default(20) @map("reorder_quantity")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant            Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  product           Product            @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Cascade)
+  inventoryBalances InventoryBalance[]
+  stockMovements    StockMovement[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, sku])
+  @@index([tenantId, productId])
+  @@index([tenantId, barcode])
+  @@map("product_variants")
+}
+
+model InventoryLocation {
+  id        String       @id @default(uuid()) @db.Uuid
+  tenantId  String       @map("tenant_id") @db.Uuid
+  code      String       @db.VarChar(40)
+  name      String       @db.VarChar(120)
+  type      LocationType @default(STORE)
+  address   String?      @db.VarChar(400)
+  isDefault Boolean      @default(false) @map("is_default")
+  isActive  Boolean      @default(true) @map("is_active")
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant         Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  balances       InventoryBalance[]
+  stockMovements StockMovement[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, code])
+  @@index([tenantId, isActive])
+  @@map("inventory_locations")
+}
+
+model InventoryBalance {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  variantId  String   @map("variant_id") @db.Uuid
+  locationId String   @map("location_id") @db.Uuid
+  onHand     Int      @default(0) @map("on_hand")
+  reserved   Int      @default(0) @map("reserved")
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  variant  ProductVariant    @relation(fields: [tenantId, variantId], references: [tenantId, id], onDelete: Cascade)
+  location InventoryLocation @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, variantId, locationId])
+  @@index([tenantId, locationId])
+  @@index([tenantId, onHand])
+  @@map("inventory_balances")
+}
+
+model StockMovement {
+  id             String            @id @default(uuid()) @db.Uuid
+  tenantId       String            @map("tenant_id") @db.Uuid
+  variantId      String            @map("variant_id") @db.Uuid
+  locationId     String            @map("location_id") @db.Uuid
+  supplierId     String?           @map("supplier_id") @db.Uuid
+  movementType   StockMovementType @map("movement_type")
+  quantityDelta  Int               @map("quantity_delta")
+  balanceAfter   Int               @map("balance_after")
+  unitCost       Decimal?          @map("unit_cost") @db.Decimal(12, 2)
+  referenceType  String?           @map("reference_type") @db.VarChar(60)
+  referenceId    String?           @map("reference_id") @db.VarChar(120)
+  reason         String?           @db.VarChar(400)
+  idempotencyKey String?           @map("idempotency_key") @db.VarChar(120)
+  actorUserId    String?           @map("actor_user_id") @db.Uuid
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  variant  ProductVariant    @relation(fields: [tenantId, variantId], references: [tenantId, id], onDelete: Restrict)
+  location InventoryLocation @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict)
+  supplier Supplier?         @relation(fields: [tenantId, supplierId], references: [tenantId, id], onDelete: Restrict)
+  actor    User?             @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@index([tenantId, variantId, locationId])
+  @@map("stock_movements")
 }

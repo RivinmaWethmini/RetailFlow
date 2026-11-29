@@ -48,9 +48,19 @@ async function main() {
         path.join(process.cwd(), "prisma", "migrations", "20261129040000_phase_3_2_auth_rbac", "migration.sql"),
         "utf8",
       );
+      const m33 = fs.readFileSync(
+        path.join(
+          process.cwd(),
+          "prisma",
+          "migrations",
+          "20261129130000_phase_3_3_catalog_inventory_suppliers",
+          "migration.sql",
+        ),
+        "utf8",
+      );
       await upgradeClient.query(initSql);
       await upgradeClient.query(m31);
-      // Seed pre-existing Phase 3.1 tenant & user records before applying Phase 3.2 migration
+      // Seed pre-existing Phase 3.1 tenant & user records before applying Phase 3.2 + 3.3 migrations
       await upgradeClient.query(`
         INSERT INTO tenants (id, slug, name, currency, locale, status, created_at, updated_at)
         VALUES ('99999999-9999-4999-8999-999999999991', 'legacy-shop', 'Legacy Phase 3.1 Shop', 'LKR', 'en-LK', 'ACTIVE', NOW(), NOW());
@@ -58,21 +68,26 @@ async function main() {
         VALUES ('99999999-9999-4999-8999-999999999992', 'legacy@shop.example', '$argon2id$v=19$m=19456,t=2,p=1$placeholder', 'Legacy Owner', 'ACTIVE', NOW(), NOW());
       `);
       await upgradeClient.query(m32);
+      await upgradeClient.query(m33);
       const tRow = await upgradeClient.query(
         `SELECT slug, category, country, timezone, tax_rate FROM tenants WHERE id = '99999999-9999-4999-8999-999999999991'`,
       );
       const uRow = await upgradeClient.query(
         `SELECT email, token_version FROM users WHERE id = '99999999-9999-4999-8999-999999999992'`,
       );
+      const locRow = await upgradeClient.query(
+        `SELECT code, name, is_default FROM inventory_locations WHERE tenant_id = '99999999-9999-4999-8999-999999999991'`,
+      );
       if (
         tRow.rows[0]?.category !== "retail" ||
         tRow.rows[0]?.country !== "LK" ||
         tRow.rows[0]?.timezone !== "Asia/Colombo" ||
-        uRow.rows[0]?.token_version !== 1
+        uRow.rows[0]?.token_version !== 1 ||
+        locRow.rows[0]?.code !== "MAIN"
       ) {
-        throw new Error("Phase 3.1 -> 3.2 upgrade migration did not preserve existing rows with expected defaults");
+        throw new Error("Phase 3.1 -> 3.2 -> 3.3 upgrade migration did not preserve existing rows or backfill default location");
       }
-      console.log("Phase 3.1 -> Phase 3.2 upgrade migration preserved pre-existing tenant & user rows cleanly.");
+      console.log("Phase 3.1 -> 3.2 -> 3.3 upgrade migration preserved pre-existing rows & backfilled Main Store cleanly.");
     } finally {
       await upgradeClient.end();
     }
@@ -102,9 +117,9 @@ async function main() {
     execSync("npx tsx prisma/seed.ts", { stdio: "inherit", env });
     execSync("npx tsx prisma/seed.ts", { stdio: "inherit", env });
 
-    console.log("\n=== 4. Running live PostgreSQL RLS + Auth + RBAC integration suites ===");
+    console.log("\n=== 4. Running live PostgreSQL RLS + Auth + RBAC + Catalog/Inventory integration suites ===");
     execSync(
-      "npx jest --config jest.config.cjs --runInBand test/tenant-isolation.integration-spec.ts test/auth-rbac.integration-spec.ts",
+      "npx jest --config jest.config.cjs --runInBand test/tenant-isolation.integration-spec.ts test/auth-rbac.integration-spec.ts test/catalog-inventory.integration-spec.ts",
       { stdio: "inherit", env },
     );
   } finally {

@@ -43,6 +43,13 @@ All endpoints except `@Public()` routes require a valid Bearer JWT access token 
 | `PATCH` | `/api/v1/tenants/current/members/:membershipId/role` | `users.manage` | Reassign member role (last-owner & escalation protected) |
 | `GET` | `/api/v1/tenants/current/audit-logs` | `audit.read` | Read tenant-scoped append-only security audit log |
 | `GET` | `/api/v1/finance/summary` | `finance.read` | Phase 3.2 RBAC probe endpoint (Owner & Manager only) |
+| `GET` / `POST` / `PATCH` / `DELETE` | `/api/v1/categories` | `catalog.read` / `catalog.manage` | Tenant-scoped product categories |
+| `GET` / `POST` / `PATCH` / `DELETE` | `/api/v1/products`, `/products/:id/variants`, `/products/lookup` | `catalog.read` / `catalog.manage` | Product catalog, variants, SKU/barcode lookup |
+| `GET` / `POST` | `/api/v1/products/export/csv`, `/products/import/csv` | `catalog.read` / `catalog.manage` | Formula-safe CSV export & validated CSV import |
+| `GET` / `POST` / `PATCH` / `DELETE` | `/api/v1/suppliers` | `catalog.read` / `catalog.manage` | Supplier directory, terms & lead times |
+| `GET` / `POST` / `PATCH` | `/api/v1/inventory/locations` | `inventory.read` / `inventory.manage` | Store, warehouse & online fulfillment locations |
+| `GET` | `/api/v1/inventory/summary`, `/balances`, `/movements`, `/alerts`, `/reorder-recommendations`, `/export/csv` | `inventory.read` | Live balances, append-only stock ledger, low-stock alerts & reorder plan |
+| `POST` | `/api/v1/inventory/adjustments`, `/inventory/receipts` | `inventory.manage` | Row-locked (`FOR UPDATE`) stock adjustments & atomic multi-line supplier receipts |
 | `GET` | `/api/docs` | Public | Swagger OpenAPI UI (and `/api/docs-json`) |
 
 ## Testing

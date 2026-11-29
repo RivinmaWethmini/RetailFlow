@@ -240,7 +240,7 @@ export class AuthService {
           throw new Error("Failed to provision owner role");
         }
 
-        // 4. Create Owner TenantMembership
+        // 4. Create Owner TenantMembership & default Main Store inventory location
         const membership = await tx.tenantMembership.create({
           data: {
             id: randomUUID(),
@@ -248,6 +248,18 @@ export class AuthService {
             userId: user.id,
             roleId: ownerRole.id,
             status: "ACTIVE",
+          },
+        });
+
+        await tx.inventoryLocation.create({
+          data: {
+            id: randomUUID(),
+            tenantId: tenant.id,
+            code: "MAIN",
+            name: "Main Store",
+            type: "STORE",
+            isDefault: true,
+            isActive: true,
           },
         });
 

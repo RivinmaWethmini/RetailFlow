@@ -119,4 +119,60 @@ test.describe("Phase 3.2 Authenticated Business Mode E2E (Live API + PostgreSQL)
     const mobileSettingsOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     expect(mobileSettingsOverflow).toBe(false);
   });
+
+  test("Phase 3.3 real PostgreSQL catalog, supplier, inventory balances, receipts & immutable ledger workflow", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/login", { waitUntil: "networkidle" });
+
+    // Log in as Owner of Lanka Linen Co. (seeded real PostgreSQL catalog + low-stock SKU)
+    await page.getByLabel(/Email address/i).fill("nimali@lankalinen.example");
+    await page.getByLabel(/^Password$/i).fill("VelnoraDev#2026");
+    await page.getByRole("button", { name: /^Sign in$/i }).click();
+    await expect(page).toHaveURL(/\/app$/);
+
+    // 1. Suppliers page — verify real seeded supplier & add a new supplier
+    await page.goto("/app/suppliers", { waitUntil: "networkidle" });
+    await expect(page.getByText(/Kandy Weave Mills/i)).toBeVisible();
+    await page.getByRole("button", { name: /Add supplier/i }).click();
+    await page.getByLabel(/Supplier name/i).fill("Colombo Organic Yarn");
+    await page.getByLabel(/Supplier code/i).fill("SUP-COY");
+    await page.getByRole("button", { name: /Save supplier/i }).click();
+    await expect(page.getByRole("table").getByText("Colombo Organic Yarn")).toBeVisible();
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "authenticated-suppliers-1440.png"), fullPage: false });
+
+    // 2. Products page — verify real seeded SKU, create a new real product, and test SKU lookup
+    await page.goto("/app/products", { waitUntil: "networkidle" });
+    await expect(page.getByText(/Ceylon Linen Camp Shirt/i).first()).toBeVisible();
+    await page.getByRole("button", { name: /New product/i }).click();
+    await page.getByLabel(/Product name/i).fill("Matara Cotton Tunic");
+    await page.getByLabel(/^SKU \*/i).fill("LL-TUNIC-S");
+    await page.getByLabel(/Variant label/i).fill("Sand / Small");
+    await page.getByLabel(/Cost \(LKR\)/i).fill("2400");
+    await page.getByLabel(/Price \(LKR\)/i).fill("5200");
+    await page.getByLabel(/Opening stock/i).fill("14");
+    await page.getByRole("button", { name: /Create product/i }).click();
+    await expect(page.getByRole("table").getByText("Matara Cotton Tunic")).toBeVisible();
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "authenticated-products-1440.png"), fullPage: false });
+
+    // 3. Inventory page — verify live balances, record stock receipt, check immutable ledger & alerts
+    await page.goto("/app/inventory", { waitUntil: "networkidle" });
+    await expect(page.getByText(/LL-TUNIC-S/i)).toBeVisible();
+    await page.getByRole("button", { name: /Receive stock/i }).click();
+    await page.getByLabel(/Quantity received/i).fill("6");
+    await page.getByLabel(/GRN \/ Reference/i).fill("GRN-E2E-01");
+    await page.getByRole("button", { name: /Confirm stock receipt/i }).click();
+    await expect(page.getByText(/Stock receipt GRN-E2E-01 recorded/i)).toBeVisible();
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "authenticated-inventory-1440.png"), fullPage: false });
+
+    // Verify immutable ledger shows STOCK_RECEIPT & OPENING_BALANCE
+    await page.getByRole("tab", { name: /Stock Ledger/i }).click();
+    await expect(page.getByText(/STOCK_RECEIPT/i).first()).toBeVisible();
+
+    // Verify mobile viewport (390px) has zero overflow on /app/products & /app/inventory
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/app/products", { waitUntil: "networkidle" });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
+    await page.goto("/app/inventory", { waitUntil: "networkidle" });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
+  });
 });

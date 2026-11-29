@@ -47,6 +47,25 @@ export const SEED_IDS = {
   membershipSuspendedB: "b3000000-0000-4000-8000-000000000003",
   auditA: "a3000000-0000-4000-8000-000000000001",
   auditB: "b4000000-0000-4000-8000-000000000001",
+  // Phase 3.3 deterministic dev seed IDs (strictly isolated per tenant)
+  locMainA: "a5000000-0000-4000-8000-000000000001",
+  locWarehouseA: "a5000000-0000-4000-8000-000000000002",
+  locMainB: "b5000000-0000-4000-8000-000000000001",
+  catTopsA: "a6000000-0000-4000-8000-000000000001",
+  catCraftsB: "b6000000-0000-4000-8000-000000000001",
+  supMillsA: "a7000000-0000-4000-8000-000000000001",
+  supArtisanB: "b7000000-0000-4000-8000-000000000001",
+  prodShirtA: "a8000000-0000-4000-8000-000000000001",
+  prodCraftB: "b8000000-0000-4000-8000-000000000001",
+  varShirtAM: "a9000000-0000-4000-8000-000000000001",
+  varShirtAL: "a9000000-0000-4000-8000-000000000002",
+  varCraftB1: "b9000000-0000-4000-8000-000000000001",
+  balShirtAM: "aa000000-0000-4000-8000-000000000001",
+  balShirtAL: "aa000000-0000-4000-8000-000000000002",
+  balCraftB1: "ba000000-0000-4000-8000-000000000001",
+  movShirtAM: "ab000000-0000-4000-8000-000000000001",
+  movShirtAL: "ab000000-0000-4000-8000-000000000002",
+  movCraftB1: "bb000000-0000-4000-8000-000000000001",
 } as const;
 
 async function seedTenantRolesAndMembers(params: {
@@ -221,7 +240,306 @@ async function main() {
     actorUserId: SEED_IDS.userOwnerB,
   });
 
-  console.log("Seeded 2 isolated Velnora tenants with 4 roles & 22 permissions: Lanka Linen Co. & Kandy Craft Studio");
+  // Phase 3.3 deterministic dev catalog, suppliers & inventory balances (strictly tenant-isolated)
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('app.current_tenant_id', ${SEED_IDS.tenantA}, true)`;
+
+    await tx.inventoryLocation.upsert({
+      where: { tenantId_code: { tenantId: SEED_IDS.tenantA, code: "MAIN" } },
+      update: { name: "Colombo Flagship Store", isDefault: true, isActive: true },
+      create: {
+        id: SEED_IDS.locMainA,
+        tenantId: SEED_IDS.tenantA,
+        code: "MAIN",
+        name: "Colombo Flagship Store",
+        type: "STORE",
+        address: "42 Galle Road, Colombo 03",
+        isDefault: true,
+        isActive: true,
+      },
+    });
+    const locMainARow = await tx.inventoryLocation.findUniqueOrThrow({
+      where: { tenantId_code: { tenantId: SEED_IDS.tenantA, code: "MAIN" } },
+    });
+
+    await tx.inventoryLocation.upsert({
+      where: { tenantId_code: { tenantId: SEED_IDS.tenantA, code: "WH-01" } },
+      update: { name: "Nugegoda Warehouse", isActive: true },
+      create: {
+        id: SEED_IDS.locWarehouseA,
+        tenantId: SEED_IDS.tenantA,
+        code: "WH-01",
+        name: "Nugegoda Warehouse",
+        type: "WAREHOUSE",
+        address: "18 High Level Rd, Nugegoda",
+        isDefault: false,
+        isActive: true,
+      },
+    });
+
+    await tx.productCategory.upsert({
+      where: { tenantId_slug: { tenantId: SEED_IDS.tenantA, slug: "linen-shirts" } },
+      update: { name: "Linen Shirts" },
+      create: {
+        id: SEED_IDS.catTopsA,
+        tenantId: SEED_IDS.tenantA,
+        name: "Linen Shirts",
+        slug: "linen-shirts",
+        description: "Breathable woven linen shirts and resort tops",
+        sortOrder: 1,
+      },
+    });
+
+    await tx.supplier.upsert({
+      where: { tenantId_code: { tenantId: SEED_IDS.tenantA, code: "SUP-KWM" } },
+      update: { name: "Kandy Weave Mills" },
+      create: {
+        id: SEED_IDS.supMillsA,
+        tenantId: SEED_IDS.tenantA,
+        code: "SUP-KWM",
+        name: "Kandy Weave Mills",
+        contactName: "Saman Rathnayake",
+        email: "orders@kandyweavemills.example",
+        phone: "+94 81 220 4100",
+        paymentTermsDays: 30,
+        leadTimeDays: 5,
+      },
+    });
+
+    await tx.product.upsert({
+      where: { tenantId_slug: { tenantId: SEED_IDS.tenantA, slug: "ceylon-linen-camp-shirt" } },
+      update: { name: "Ceylon Linen Camp Shirt" },
+      create: {
+        id: SEED_IDS.prodShirtA,
+        tenantId: SEED_IDS.tenantA,
+        categoryId: SEED_IDS.catTopsA,
+        supplierId: SEED_IDS.supMillsA,
+        name: "Ceylon Linen Camp Shirt",
+        slug: "ceylon-linen-camp-shirt",
+        brand: "Lanka Linen",
+        unit: "pcs",
+        status: "ACTIVE",
+        trackInventory: true,
+      },
+    });
+
+    await tx.productVariant.upsert({
+      where: { tenantId_sku: { tenantId: SEED_IDS.tenantA, sku: "LL-SHIRT-IVR-M" } },
+      update: { sellingPrice: 6850, costPrice: 3400, reorderPoint: 8, reorderQuantity: 24 },
+      create: {
+        id: SEED_IDS.varShirtAM,
+        tenantId: SEED_IDS.tenantA,
+        productId: SEED_IDS.prodShirtA,
+        sku: "LL-SHIRT-IVR-M",
+        barcode: "8901234500011",
+        name: "Ivory / Medium",
+        optionValues: { color: "Ivory", size: "M" },
+        costPrice: 3400,
+        sellingPrice: 6850,
+        reorderPoint: 8,
+        reorderQuantity: 24,
+      },
+    });
+
+    await tx.productVariant.upsert({
+      where: { tenantId_sku: { tenantId: SEED_IDS.tenantA, sku: "LL-SHIRT-FOR-L" } },
+      update: { sellingPrice: 6850, costPrice: 3400, reorderPoint: 8, reorderQuantity: 24 },
+      create: {
+        id: SEED_IDS.varShirtAL,
+        tenantId: SEED_IDS.tenantA,
+        productId: SEED_IDS.prodShirtA,
+        sku: "LL-SHIRT-FOR-L",
+        barcode: "8901234500028",
+        name: "Forest / Large",
+        optionValues: { color: "Forest", size: "L" },
+        costPrice: 3400,
+        sellingPrice: 6850,
+        reorderPoint: 8,
+        reorderQuantity: 24,
+      },
+    });
+
+    await tx.inventoryBalance.upsert({
+      where: { tenantId_variantId_locationId: { tenantId: SEED_IDS.tenantA, variantId: SEED_IDS.varShirtAM, locationId: locMainARow.id } },
+      update: {},
+      create: {
+        id: SEED_IDS.balShirtAM,
+        tenantId: SEED_IDS.tenantA,
+        variantId: SEED_IDS.varShirtAM,
+        locationId: locMainARow.id,
+        onHand: 18,
+        reserved: 0,
+      },
+    });
+
+    await tx.inventoryBalance.upsert({
+      where: { tenantId_variantId_locationId: { tenantId: SEED_IDS.tenantA, variantId: SEED_IDS.varShirtAL, locationId: locMainARow.id } },
+      update: {},
+      create: {
+        id: SEED_IDS.balShirtAL,
+        tenantId: SEED_IDS.tenantA,
+        variantId: SEED_IDS.varShirtAL,
+        locationId: locMainARow.id,
+        onHand: 3, // Intentionally below reorderPoint=8 for low-stock alert testing
+        reserved: 0,
+      },
+    });
+
+    const existingMovA1 = await tx.stockMovement.findUnique({ where: { id: SEED_IDS.movShirtAM } });
+    if (!existingMovA1) {
+      await tx.stockMovement.create({
+        data: {
+          id: SEED_IDS.movShirtAM,
+          tenantId: SEED_IDS.tenantA,
+          variantId: SEED_IDS.varShirtAM,
+          locationId: locMainARow.id,
+          supplierId: SEED_IDS.supMillsA,
+          movementType: "OPENING_BALANCE",
+          quantityDelta: 18,
+          balanceAfter: 18,
+          unitCost: 3400,
+          reason: "Initial dev seed opening stock",
+          idempotencyKey: "seed-opening-ll-shirt-m",
+          actorUserId: SEED_IDS.userOwnerA,
+        },
+      });
+    }
+    const existingMovA2 = await tx.stockMovement.findUnique({ where: { id: SEED_IDS.movShirtAL } });
+    if (!existingMovA2) {
+      await tx.stockMovement.create({
+        data: {
+          id: SEED_IDS.movShirtAL,
+          tenantId: SEED_IDS.tenantA,
+          variantId: SEED_IDS.varShirtAL,
+          locationId: locMainARow.id,
+          supplierId: SEED_IDS.supMillsA,
+          movementType: "OPENING_BALANCE",
+          quantityDelta: 3,
+          balanceAfter: 3,
+          unitCost: 3400,
+          reason: "Initial dev seed opening stock",
+          idempotencyKey: "seed-opening-ll-shirt-l",
+          actorUserId: SEED_IDS.userOwnerA,
+        },
+      });
+    }
+  });
+
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('app.current_tenant_id', ${SEED_IDS.tenantB}, true)`;
+
+    await tx.inventoryLocation.upsert({
+      where: { tenantId_code: { tenantId: SEED_IDS.tenantB, code: "MAIN" } },
+      update: { name: "Kandy Studio Shop", isDefault: true, isActive: true },
+      create: {
+        id: SEED_IDS.locMainB,
+        tenantId: SEED_IDS.tenantB,
+        code: "MAIN",
+        name: "Kandy Studio Shop",
+        type: "STORE",
+        isDefault: true,
+        isActive: true,
+      },
+    });
+    const locMainBRow = await tx.inventoryLocation.findUniqueOrThrow({
+      where: { tenantId_code: { tenantId: SEED_IDS.tenantB, code: "MAIN" } },
+    });
+
+    await tx.productCategory.upsert({
+      where: { tenantId_slug: { tenantId: SEED_IDS.tenantB, slug: "brass-ceramics" } },
+      update: { name: "Brass & Ceramics" },
+      create: {
+        id: SEED_IDS.catCraftsB,
+        tenantId: SEED_IDS.tenantB,
+        name: "Brass & Ceramics",
+        slug: "brass-ceramics",
+        sortOrder: 1,
+      },
+    });
+
+    await tx.supplier.upsert({
+      where: { tenantId_code: { tenantId: SEED_IDS.tenantB, code: "SUP-KCA" } },
+      update: { name: "Pilimatalawa Artisan Guild" },
+      create: {
+        id: SEED_IDS.supArtisanB,
+        tenantId: SEED_IDS.tenantB,
+        code: "SUP-KCA",
+        name: "Pilimatalawa Artisan Guild",
+        contactName: "Anura Bandara",
+        email: "guild@pilimatalawa.example",
+        paymentTermsDays: 14,
+        leadTimeDays: 10,
+      },
+    });
+
+    await tx.product.upsert({
+      where: { tenantId_slug: { tenantId: SEED_IDS.tenantB, slug: "handcrafted-brass-lamp" } },
+      update: { name: "Handcrafted Brass Lamp" },
+      create: {
+        id: SEED_IDS.prodCraftB,
+        tenantId: SEED_IDS.tenantB,
+        categoryId: SEED_IDS.catCraftsB,
+        supplierId: SEED_IDS.supArtisanB,
+        name: "Handcrafted Brass Lamp",
+        slug: "handcrafted-brass-lamp",
+        unit: "pcs",
+        status: "ACTIVE",
+        trackInventory: true,
+      },
+    });
+
+    await tx.productVariant.upsert({
+      where: { tenantId_sku: { tenantId: SEED_IDS.tenantB, sku: "KC-LAMP-STD" } },
+      update: { sellingPrice: 9500, costPrice: 4800, reorderPoint: 4, reorderQuantity: 10 },
+      create: {
+        id: SEED_IDS.varCraftB1,
+        tenantId: SEED_IDS.tenantB,
+        productId: SEED_IDS.prodCraftB,
+        sku: "KC-LAMP-STD",
+        barcode: "8909876500019",
+        name: "Antique Gold / 12in",
+        costPrice: 4800,
+        sellingPrice: 9500,
+        reorderPoint: 4,
+        reorderQuantity: 10,
+      },
+    });
+
+    await tx.inventoryBalance.upsert({
+      where: { tenantId_variantId_locationId: { tenantId: SEED_IDS.tenantB, variantId: SEED_IDS.varCraftB1, locationId: locMainBRow.id } },
+      update: {},
+      create: {
+        id: SEED_IDS.balCraftB1,
+        tenantId: SEED_IDS.tenantB,
+        variantId: SEED_IDS.varCraftB1,
+        locationId: locMainBRow.id,
+        onHand: 10,
+        reserved: 0,
+      },
+    });
+
+    const existingMovB1 = await tx.stockMovement.findUnique({ where: { id: SEED_IDS.movCraftB1 } });
+    if (!existingMovB1) {
+      await tx.stockMovement.create({
+        data: {
+          id: SEED_IDS.movCraftB1,
+          tenantId: SEED_IDS.tenantB,
+          variantId: SEED_IDS.varCraftB1,
+          locationId: locMainBRow.id,
+          supplierId: SEED_IDS.supArtisanB,
+          movementType: "OPENING_BALANCE",
+          quantityDelta: 10,
+          balanceAfter: 10,
+          unitCost: 4800,
+          reason: "Initial dev seed opening stock",
+          idempotencyKey: "seed-opening-kc-lamp",
+          actorUserId: SEED_IDS.userOwnerB,
+        },
+      });
+    }
+  });
+
+  console.log("Seeded 2 isolated Velnora tenants with 4 roles, 22 permissions & Phase 3.3 catalog/inventory: Lanka Linen Co. & Kandy Craft Studio");
 }
 
 if (require.main === module) {
