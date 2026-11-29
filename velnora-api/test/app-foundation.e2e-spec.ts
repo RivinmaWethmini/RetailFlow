@@ -10,6 +10,7 @@ describe("Velnora API Foundation (E2E)", () => {
   const prismaMock = {
     $connect: jest.fn(),
     $disconnect: jest.fn(),
+    $queryRaw: jest.fn().mockResolvedValue([]),
     ping: jest.fn().mockResolvedValue({ connected: true, latencyMs: 2 }),
   };
 
@@ -18,6 +19,7 @@ describe("Velnora API Foundation (E2E)", () => {
     process.env.DATABASE_URL = "postgresql://velnora_app:local@localhost:5432/velnora?schema=public";
     process.env.CORS_ORIGINS = "http://localhost:3000";
     process.env.SWAGGER_ENABLED = "true";
+    process.env.JWT_ACCESS_SECRET = "e2e_test_jwt_secret_key_with_at_least_32_characters";
 
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
@@ -68,7 +70,6 @@ describe("Velnora API Foundation (E2E)", () => {
       .expect(200);
     expect(ok.body.data.validated).toBe(true);
 
-    // Reject mass-assignment extra field
     const extra = await request(app.getHttpServer())
       .post("/api/v1/health/validate")
       .send({
@@ -80,7 +81,6 @@ describe("Velnora API Foundation (E2E)", () => {
     expect(extra.body.success).toBe(false);
     expect(extra.body.error.code).toBe("VALIDATION_ERROR");
 
-    // Reject invalid email
     const bad = await request(app.getHttpServer())
       .post("/api/v1/health/validate")
       .send({ businessName: "A", contactEmail: "not-an-email" })
@@ -89,17 +89,17 @@ describe("Velnora API Foundation (E2E)", () => {
     expect(Array.isArray(bad.body.error.details)).toBe(true);
   });
 
-  it("returns safe 404 error envelope on unknown routes without stack traces", async () => {
-    const res = await request(app.getHttpServer()).get("/api/v1/does-not-exist").expect(404);
-    expect(res.body.success).toBe(false);
-    expect(res.body.meta.requestId).toBeDefined();
-    expect(res.body.stack).toBeUndefined();
-    expect(res.body.error.stack).toBeUndefined();
+  it("enforces deny-by-default authentication on protected endpoints", async () => {
+    await request(app.getHttpServer()).get("/api/v1/auth/me").expect(401);
+    await request(app.getHttpServer()).get("/api/v1/tenants/current").expect(401);
+    await request(app.getHttpServer()).get("/api/v1/finance/summary").expect(401);
   });
 
-  it("exposes Swagger OpenAPI specification at /api/docs-json", async () => {
+  it("exposes Swagger OpenAPI specification at /api/docs-json including Phase 3.2 auth paths", async () => {
     const res = await request(app.getHttpServer()).get("/api/docs-json").expect(200);
     expect(res.body.info.title).toBe("Velnora API");
     expect(res.body.paths["/api/v1/health"]).toBeDefined();
+    expect(res.body.paths["/api/v1/auth/register"]).toBeDefined();
+    expect(res.body.paths["/api/v1/auth/login"]).toBeDefined();
   });
 });

@@ -47,14 +47,14 @@ export function Overview() {
         <Panel title="Revenue trend" className="lg:col-span-2">
           <div className="h-60 p-3" role="img" aria-label="Revenue trend"><ResponsiveContainer width="100%" height="100%" minWidth={0}><AreaChart data={series} margin={{ left: -20, right: 4 }}><XAxis dataKey="l" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} minTickGap={24} /><Tooltip formatter={(v) => lkr(Number(v))} contentStyle={{ fontSize: 12, borderRadius: 10 }} /><Area type="monotone" dataKey="revenue" stroke="#287D61" strokeWidth={2} fill="#DCE9DF" animationDuration={600} /></AreaChart></ResponsiveContainer></div>
         </Panel>
-        <Panel title="Stock alerts" action={<Link href="/app/inventory" className="text-xs font-medium text-emerald underline">Inventory</Link>}>
+        <Panel title="Stock alerts" action={<Link href="/demo/app/inventory" className="text-xs font-medium text-emerald underline">Inventory</Link>}>
           <ul className="divide-y divide-line">
             {low.length === 0 && <li className="p-4 text-sm text-muted">No stock alerts.</li>}
             {low.map((f) => <li key={f.variant.id} className="flex items-center justify-between gap-2 px-4 py-2.5 text-[13px]"><span className="min-w-0 truncate">{f.product.name} <span className="text-muted">{f.variant.color}/{f.variant.size}</span></span><Badge tone={f.status === "critical" ? "bad" : "warn"}>{f.daysCover?.toFixed(0)}d left</Badge></li>)}
           </ul>
         </Panel>
       </div>
-      <Panel title="Recent orders" action={<Link href="/app/orders" className="text-xs font-medium text-emerald underline">All orders</Link>}>
+      <Panel title="Recent orders" action={<Link href="/demo/app/orders" className="text-xs font-medium text-emerald underline">All orders</Link>}>
         <ul className="divide-y divide-line">
           {recent.map((o) => <li key={o.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-[13px]"><span><span className="num font-medium">{o.number}</span> <span className="text-muted">· {channelLabel[o.channel]} · {fmtDate(o.date)}</span></span><span className="flex items-center gap-3"><StatusBadge s={o.status} /><span className="num w-24 text-right font-medium">{lkr(o.total)}</span></span></li>)}
         </ul>

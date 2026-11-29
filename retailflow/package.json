@@ -6,7 +6,7 @@
     "dev": "node --max-old-space-size=768 ./node_modules/next/dist/bin/next dev",
     "build": "node --max-old-space-size=1024 ./node_modules/next/dist/bin/next build",
     "start": "node --max-old-space-size=384 ./node_modules/next/dist/bin/next start",
-    "lint": "eslint src",
+    "lint": "eslint src e2e playwright.config.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "e2e": "playwright test"

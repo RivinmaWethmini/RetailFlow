@@ -1,5 +1,5 @@
-import { Overview } from "@/features/app/sections-a";
+import { WorkspaceOverview } from "@/features/app/workspace-views";
 
 export default function AppOverviewPage() {
-  return <Overview />;
+  return <WorkspaceOverview />;
 }

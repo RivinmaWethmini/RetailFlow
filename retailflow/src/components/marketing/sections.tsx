@@ -245,7 +245,7 @@ export function ConversionSection() {
           <p className="eyebrow !text-champagne">Get started</p>
           <TextReveal text={"Ready to run it\nwith Velnora?"} className="display-lg mt-4" />
           <p className="lede mt-6 !text-ivory/70">Tell us about your shop. Sinhala and English welcome.</p>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row"><ButtonLink href="/register" variant="champagne" size="lg">Start Free Trial</ButtonLink><ButtonLink href="/app" variant="outline" size="lg" className="border-ivory/40 text-ivory hover:bg-ivory/10 hover:border-ivory">Open dashboard prototype <ArrowUpRight className="size-4" aria-hidden /></ButtonLink></div>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row"><ButtonLink href="/register" variant="champagne" size="lg">Start Free Trial</ButtonLink><ButtonLink href="/demo/app" variant="outline" size="lg" className="border-ivory/40 text-ivory hover:bg-ivory/10 hover:border-ivory">Open demo dashboard <ArrowUpRight className="size-4" aria-hidden /></ButtonLink></div>
           <p className="mt-8 text-sm text-ivory/60">Contact details are placeholders in this prototype: <Link href="/contact" className="underline">contact page</Link>.</p>
         </div>
         <div className="text-charcoal"><InquiryForm /></div>

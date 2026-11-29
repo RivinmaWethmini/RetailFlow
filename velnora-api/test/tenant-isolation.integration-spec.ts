@@ -131,6 +131,7 @@ describe("PostgreSQL Multi-Tenant RLS Isolation (Live Integration)", () => {
   it("boots NestJS AppModule and passes live PostgreSQL /api/v1/health/ready probe", async () => {
     process.env.NODE_ENV = "test";
     process.env.DATABASE_URL = runtimeUrl;
+    process.env.JWT_ACCESS_SECRET = "integration_test_jwt_secret_key_at_least_32_chars";
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     const app = moduleRef.createNestApplication();
     configureApp(app);

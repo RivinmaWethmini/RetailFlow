@@ -7,7 +7,7 @@ export default defineConfig({
   timeout: 60_000,
   reporter: "list",
   use: {
-    baseURL: "http://127.0.0.1:3000",
+    baseURL: "http://localhost:3000",
     trace: "off",
     launchOptions: {
       args: ["--disable-gpu", "--disable-dev-shm-usage"],
@@ -18,7 +18,7 @@ export default defineConfig({
   ],
   webServer: {
     command: "npm run start",
-    url: "http://127.0.0.1:3000",
+    url: "http://localhost:3000",
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
   },

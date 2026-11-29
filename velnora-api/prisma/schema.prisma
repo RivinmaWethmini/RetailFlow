@@ -27,14 +27,21 @@ enum MembershipStatus {
 }
 
 model Tenant {
-  id        String       @id @default(uuid()) @db.Uuid
-  slug      String       @unique @db.VarChar(80)
-  name      String       @db.VarChar(160)
-  status    TenantStatus @default(ACTIVE)
-  currency  String       @default("LKR") @db.VarChar(10)
-  locale    String       @default("en-LK") @db.VarChar(20)
-  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                String       @id @default(uuid()) @db.Uuid
+  slug              String       @unique @db.VarChar(80)
+  name              String       @db.VarChar(160)
+  status            TenantStatus @default(ACTIVE)
+  category          String       @default("retail") @db.VarChar(80)
+  country           String       @default("LK") @db.VarChar(80)
+  currency          String       @default("LKR") @db.VarChar(10)
+  timezone          String       @default("Asia/Colombo") @db.VarChar(64)
+  locale            String       @default("en-LK") @db.VarChar(20)
+  taxRate           Decimal      @default(0) @map("tax_rate") @db.Decimal(5, 2)
+  taxLabel          String       @default("VAT") @map("tax_label") @db.VarChar(40)
+  lowStockThreshold Int          @default(5) @map("low_stock_threshold")
+  termsAcceptedAt   DateTime?    @map("terms_accepted_at") @db.Timestamptz(6)
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   roles                Role[]
   memberships          TenantMembership[]
@@ -46,13 +53,17 @@ model Tenant {
 }
 
 model User {
-  id           String     @id @default(uuid()) @db.Uuid
-  email        String     @unique @db.VarChar(255)
-  passwordHash String     @map("password_hash") @db.VarChar(255)
-  fullName     String     @map("full_name") @db.VarChar(160)
-  status       UserStatus @default(ACTIVE)
-  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                String     @id @default(uuid()) @db.Uuid
+  email             String     @unique @db.VarChar(255)
+  passwordHash      String     @map("password_hash") @db.VarChar(255)
+  fullName          String     @map("full_name") @db.VarChar(160)
+  status            UserStatus @default(ACTIVE)
+  tokenVersion      Int        @default(1) @map("token_version")
+  emailVerifiedAt   DateTime?  @map("email_verified_at") @db.Timestamptz(6)
+  lastLoginAt       DateTime?  @map("last_login_at") @db.Timestamptz(6)
+  passwordChangedAt DateTime?  @map("password_changed_at") @db.Timestamptz(6)
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   memberships          TenantMembership[]
   refreshTokenSessions RefreshTokenSession[]
@@ -132,16 +143,18 @@ model TenantMembership {
 }
 
 model RefreshTokenSession {
-  id        String    @id @default(uuid()) @db.Uuid
-  tenantId  String    @map("tenant_id") @db.Uuid
-  userId    String    @map("user_id") @db.Uuid
-  tokenHash String    @unique @map("token_hash") @db.VarChar(128)
-  familyId  String    @map("family_id") @db.Uuid
-  userAgent String?   @map("user_agent") @db.VarChar(255)
-  ipAddress String?   @map("ip_address") @db.VarChar(64)
-  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
-  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  id           String    @id @default(uuid()) @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  tokenHash    String    @unique @map("token_hash") @db.VarChar(128)
+  familyId     String    @map("family_id") @db.Uuid
+  replacedById String?   @map("replaced_by_id") @db.Uuid
+  userAgent    String?   @map("user_agent") @db.VarChar(255)
+  ipAddress    String?   @map("ip_address") @db.VarChar(64)
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(6)
+  lastUsedAt   DateTime? @map("last_used_at") @db.Timestamptz(6)
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   tenant     Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -149,6 +162,7 @@ model RefreshTokenSession {
 
   @@unique([tenantId, id])
   @@index([tenantId, userId])
+  @@index([tenantId, userId, revokedAt])
   @@index([tenantId, familyId])
   @@index([expiresAt])
   @@map("refresh_token_sessions")
@@ -159,6 +173,7 @@ model AuditLog {
   tenantId     String   @map("tenant_id") @db.Uuid
   actorUserId  String?  @map("actor_user_id") @db.Uuid
   action       String   @db.VarChar(100)
+  outcome      String   @default("SUCCESS") @db.VarChar(30)
   resourceType String   @map("resource_type") @db.VarChar(80)
   resourceId   String?  @map("resource_id") @db.VarChar(120)
   requestId    String?  @map("request_id") @db.VarChar(80)

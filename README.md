@@ -3,7 +3,7 @@
 > **Clarity in every business decision.**  
 > *Every sale, every customer, every decision — connected.*
 
-Velnora is a premium intelligent business management platform combining an editorial, mobile-first Next.js web/PWA storefront & connected operations dashboard (**Phases 1–2 + 3.0 Rebrand**) with a multi-tenant NestJS + PostgreSQL Row-Level Security (RLS) backend foundation (**Phase 3.1**).
+Velnora is a premium intelligent business management platform combining an editorial, mobile-first Next.js web/PWA storefront & connected operations suite (**Phases 1–2 + 3.0 Rebrand**) with a secure multi-tenant NestJS + PostgreSQL 16 Row-Level Security (RLS) backend (**Phase 3.1 Foundation + Phase 3.2 Authentication, Tenant Registration, RBAC & Secure Frontend Integration**).
 
 ---
 
@@ -16,23 +16,27 @@ Retail Project/
 ├── docker-compose.yml               Local PostgreSQL 16 service with restricted velnora_app role
 ├── .env.example                     Safe environment template (no real secrets)
 ├── retailflow/                      Next.js 15 frontend & PWA (package: velnora-web)
-│   ├── src/                         Marketing site, POS, 16-module /app dashboard, Velnora Intelligence
-│   ├── e2e/                         Playwright 7-viewport responsive & functional suite
-│   └── docs/                        Design plan, backend architecture & verification screenshots
-└── velnora-api/                     NestJS 11 modular monolith backend (Phase 3.1 foundation)
-    ├── prisma/                      PostgreSQL schema, RLS migrations, deterministic 2-tenant seed
+│   ├── src/
+│   │   ├── app/                     Marketing site, /login, /register, Authenticated /app/*, Public /demo/app/*
+│   │   ├── features/auth/           AuthProvider & live session restoration (in-memory JWT only)
+│   │   ├── features/app/            Authenticated Business Mode shell, settings & Public Demo Sandbox
+│   │   └── lib/api-client.ts        Secure API client (HttpOnly refresh cookies + CSRF + single-flight retry)
+│   ├── e2e/                         Playwright 7-viewport responsive, Demo Sandbox & live Auth E2E suites
+│   └── docs/                        Design plan, backend architecture, auth security spec & screenshots
+└── velnora-api/                     NestJS 11 modular monolith backend (Phases 3.1–3.2)
+    ├── prisma/                      PostgreSQL schema, additive RLS + Auth migrations, deterministic 2-tenant seed
     ├── docker/postgres/             Init SQL creating NOBYPASSRLS runtime role (velnora_app)
-    ├── scripts/                     Self-contained local PostgreSQL RLS verification runner
-    ├── src/                         Config, security, structured logging, DB/RLS, Health + 17 domain modules
-    └── test/                        Unit, HTTP E2E, and live PostgreSQL tenant-isolation tests
+    ├── scripts/                     Self-contained local PostgreSQL verification & full-stack Playwright E2E runners
+    ├── src/                         Auth, RBAC, Users, Tenants, Finance probe, Health, DB/RLS, Security & Config
+    └── test/                        Unit, HTTP E2E, live PostgreSQL RLS & Auth/RBAC integration suites
 ```
 
 ---
 
 ## Technology Stack
 
-- **Frontend (`retailflow/`)**: Next.js 15 (App Router), React 19, TypeScript strict mode, Tailwind CSS v4, Motion, Recharts, Zustand, React Hook Form + Zod, Radix UI primitives, Lucide React, QRCode, Vitest + React Testing Library, Playwright.
-- **Backend (`velnora-api/`)**: NestJS 11 (modular monolith), Node.js 20+, TypeScript strict mode, Prisma ORM 6.12, PostgreSQL 16 (with `FORCE ROW LEVEL SECURITY` and composite tenant-scoped foreign keys), Helmet, `@nestjs/throttler`, Swagger/OpenAPI, Jest + Supertest.
+- **Frontend (`retailflow/`)**: Next.js 15 (App Router), React 19, TypeScript strict mode, Tailwind CSS v4, Motion, Recharts, Zustand (Demo Sandbox only), React Hook Form + Zod, Radix UI primitives, Lucide React, QRCode, Vitest + React Testing Library, Playwright.
+- **Backend (`velnora-api/`)**: NestJS 11 (modular monolith), Node.js 20+, TypeScript strict mode, Prisma ORM 6.12, PostgreSQL 16 (`FORCE ROW LEVEL SECURITY`, composite tenant-scoped FKs, append-only `audit_logs`), `@node-rs/argon2` (Argon2id), HS256 JWT + SHA-256 opaque rotating refresh cookies, double-submit CSRF, Helmet, `@nestjs/throttler`, Swagger/OpenAPI, Jest + Supertest.
 - **Typography & Palette**: `Fraunces` (editorial display serif), `Inter` (UI + tabular numbers), `Noto Sans Sinhala` (Sinhala support); Deep Forest `#143D32`, Emerald `#287D61`, Warm Ivory `#F8F7F2`, Soft Sage `#DCE9DF`, Charcoal `#172620`, Champagne `#D4BB91`, White `#FFFFFF`.
 
 ---
@@ -42,18 +46,21 @@ Retail Project/
 ### Prerequisites
 
 - Node.js 20+ and npm 10+
-- Docker Desktop (for PostgreSQL via Docker Compose) **or** use the self-contained local PostgreSQL test runner included in `velnora-api`
+- Docker Desktop (for PostgreSQL via Docker Compose) **or** use the self-contained local PostgreSQL test/E2E runners included in `velnora-api` (no Docker required).
 
 ### 1. Configure Environment Variables
 
-```bash
-cp velnora-api/.env.example velnora-api/.env
-# Edit velnora-api/.env and set local passwords matching docker-compose.yml
+**Windows PowerShell:**
+```powershell
+Copy-Item velnora-api\.env.example velnora-api\.env
+Copy-Item retailflow\.env.example retailflow\.env.local
 ```
+
+Edit `velnora-api\.env` to set a strong `JWT_ACCESS_SECRET` (at least 32 characters) and local PostgreSQL credentials matching `docker-compose.yml`.
 
 ### 2. Start PostgreSQL (Docker Compose)
 
-```bash
+```powershell
 docker compose up -d
 ```
 
@@ -61,7 +68,7 @@ This starts PostgreSQL 16 on port `5432`, creates database `velnora`, and runs `
 
 ### 3. Run Database Migrations, Seed & Start the Backend API
 
-```bash
+```powershell
 cd velnora-api
 npm install
 npm run prisma:generate
@@ -77,15 +84,32 @@ npm run start:dev
 
 ### 4. Run the Velnora Frontend
 
-```bash
+```powershell
 cd retailflow
 npm install
 npm run dev
 ```
 
-- Marketing website & interactive POS demo: `http://localhost:3000`
-- Connected operations dashboard: `http://localhost:3000/app`
+- Marketing website & interactive POS preview: `http://localhost:3000`
+- Sign in / Create Business Account: `http://localhost:3000/login` · `http://localhost:3000/register`
+- **Authenticated Business Mode** (real PostgreSQL tenant & user): `http://localhost:3000/app`
+- **Public Demo Sandbox** (interactive fictional retail data): `http://localhost:3000/demo/app`
 - Customer-facing POS display: `http://localhost:3000/display`
+
+---
+
+## Local Development Seed Accounts (Dev Only — Never Use in Production)
+
+Running `npm run prisma:seed` inside `velnora-api/` seeds two isolated development businesses (`Lanka Linen Co.` and `Kandy Craft Studio`) with Argon2id-hashed passwords (`VelnoraDev#2026`):
+
+| Email | Role & Business Membership | Purpose |
+|---|---|---|
+| `nimali@lankalinen.example` | **Owner** (`Lanka Linen Co.`) + **Manager** (`Kandy Craft Studio`) | Full Owner testing + Multi-Tenant Switching |
+| `ravindu@lankalinen.example` | **Manager** (`Lanka Linen Co.`) | Manager RBAC (finance/reports allowed, settings/audit denied) |
+| `sanduni@lankalinen.example` | **Staff** (`Lanka Linen Co.`) | Staff RBAC (catalog/inventory/orders allowed, finance/refunds denied) |
+| `kasun@lankalinen.example` | **Cashier** (`Lanka Linen Co.`) | Cashier RBAC (POS sell allowed, finance/settings/inventory edits denied) |
+| `dilani@kandycraft.example` | **Owner** (`Kandy Craft Studio`) | Second isolated tenant verification |
+| `suspended@kandycraft.example` | **Suspended** (`Kandy Craft Studio`) | Login denial (`403`) testing |
 
 ---
 
@@ -93,43 +117,41 @@ npm run dev
 
 ### Frontend (`retailflow/`)
 
-```bash
+```powershell
 cd retailflow
 npm run typecheck    # TypeScript strict check
 npm run lint         # ESLint
 npm test             # Vitest unit & React Testing Library tests
 npm run build        # Production Next.js build
-npm run e2e          # Playwright 7-viewport responsive & functional suite (uses local Chrome)
+npm run e2e          # Playwright suite (requires running velnora-api for auth.spec.ts)
 ```
 
 ### Backend (`velnora-api/`)
 
-```bash
+```powershell
 cd velnora-api
 npm run typecheck                # TypeScript strict check
 npm run lint                     # ESLint
-npm test                         # Unit + HTTP E2E foundation tests
-npm run test:integration         # Live PostgreSQL RLS tests (against running Docker Postgres)
-npm run test:integration:local   # Self-contained PostgreSQL + migrations + seed + RLS tests (no Docker needed)
+npm test                         # Unit + HTTP E2E foundation & crypto tests
+npm run test:integration         # Live PostgreSQL RLS + Auth + RBAC tests (against Docker Postgres)
+npm run test:integration:local   # Self-contained PostgreSQL + 3.1->3.2 upgrade + migrations + seed + RLS/Auth/RBAC
 npm run build                    # NestJS production build
+npx tsx scripts/run-fullstack-e2e.ts  # Boots embedded PostgreSQL + velnora-api + runs full Playwright suite
 ```
 
 ---
 
-## Architecture, ER Diagram & Security
+## Architecture & Security Documentation
 
-See [retailflow/docs/BACKEND_ARCHITECTURE_ROADMAP.md](./retailflow/docs/BACKEND_ARCHITECTURE_ROADMAP.md) for:
-- Modular monolith architecture diagram
-- Database Entity Relationship (ER) diagram (`Tenant`, `User`, `Role`, `Permission`, `RolePermission`, `TenantMembership`, `RefreshTokenSession`, `AuditLog`)
-- PostgreSQL `FORCE ROW LEVEL SECURITY` + `SET LOCAL` transaction isolation + composite tenant-scoped foreign keys
-- Phase 3.2 authentication flow diagram
-- Offline synchronization strategy & STRIDE security threat model
+- [Authentication, Multi-Tenant Isolation & Security Spec (Phase 3.2)](./retailflow/docs/AUTHENTICATION_AND_SECURITY.md)
+- [Backend Architecture, ER Diagram & Roadmap](./retailflow/docs/BACKEND_ARCHITECTURE_ROADMAP.md)
+- [Design Reference & Implementation Plan](./retailflow/docs/DESIGN_REFERENCE_AND_PLAN.md)
 
 ---
 
-## Known Limitations & Roadmap
+## Current Status & Roadmap
 
-- **Not production-ready yet**: Frontend `/app` continues to run on the deterministic browser-persisted demo store (`velnora-demo-v1`) until Phase 3.2–3.4 APIs are wired behind authentication.
-- **No unprotected business APIs**: Only foundation health/readiness/validation endpoints are exposed in Phase 3.1; all 17 domain modules are prepared as clean boundaries pending Phase 3.2 authentication and RBAC guards.
-- **Velnora Intelligence**: Prototype uses deterministic demo-data formulas (English & සිංහල) rather than live LLM or external Meta/WhatsApp/courier APIs.
-- **Next Milestone (Phase 3.2)**: Authentication (Argon2id + JWT access tokens + rotating HttpOnly refresh cookies with reuse detection), tenant registration, RBAC permission guards, and immutable audit logging.
+- **Completed (Phases 1–2, 3.0, 3.1, 3.2)**: Full Velnora brand & responsive web/PWA marketing site, isolated Public Demo Sandbox (`/demo/app/*`), NestJS + PostgreSQL 16 RLS foundation, real Argon2id authentication, atomic business registration, rotating HttpOnly refresh tokens with concurrency & replay protection, CSRF protection, global deny-by-default RBAC (4 roles / 22 permissions), append-only `audit_logs`, multi-tenant switching, and Authenticated Business Mode (`/app/*`) with live profile, password, business settings, role management, session revocation, and audit log viewer.
+- **Planned (Phase 3.3)**: Real backend APIs for Products, Variants, Inventory Stock Ledger, POS Checkout & Offline Idempotent Sync, Orders, and Customers.
+- **Planned (Phase 3.4)**: Suppliers, Purchases, Invoices, Payments, Expenses/Finance, Delivery & COD Reconciliation, Notifications.
+- **Planned (Phase 4)**: Live Velnora Intelligence read-only analytics tools, forecasting evaluation, email/MFA/invitation providers, CI/CD, and cloud deployment.

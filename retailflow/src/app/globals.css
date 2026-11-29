@@ -25,7 +25,7 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   background: var(--color-ivory);
   color: var(--color-charcoal);

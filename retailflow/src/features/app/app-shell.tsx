@@ -16,29 +16,29 @@ import { toast } from "@/components/ui/toast";
 import { useHydrated, useNotifications, useSnapshot, useUi } from "./hooks";
 
 export const NAV = [
-  { href: "/app", label: "Overview", icon: LayoutDashboard },
-  { href: "/app/pos", label: "POS", icon: ShoppingCart },
-  { href: "/app/products", label: "Products", icon: Package },
-  { href: "/app/inventory", label: "Inventory", icon: Warehouse },
-  { href: "/app/customers", label: "Customers", icon: Users },
-  { href: "/app/orders", label: "Orders", icon: ClipboardList },
-  { href: "/app/suppliers", label: "Suppliers", icon: Store },
-  { href: "/app/purchases", label: "Purchases", icon: Boxes },
-  { href: "/app/invoices", label: "Invoices", icon: FileText },
-  { href: "/app/payments", label: "Payments", icon: CreditCard },
-  { href: "/app/expenses", label: "Expenses", icon: Wallet },
-  { href: "/app/delivery", label: "Delivery", icon: Truck },
-  { href: "/app/reports", label: "Reports", icon: BarChart3 },
-  { href: "/app/ai", label: "Velnora Intelligence", icon: Sparkles },
-  { href: "/app/notifications", label: "Notifications", icon: Bell },
-  { href: "/app/settings", label: "Settings", icon: Settings },
+  { href: "/demo/app", label: "Overview", icon: LayoutDashboard },
+  { href: "/demo/app/pos", label: "POS", icon: ShoppingCart },
+  { href: "/demo/app/products", label: "Products", icon: Package },
+  { href: "/demo/app/inventory", label: "Inventory", icon: Warehouse },
+  { href: "/demo/app/customers", label: "Customers", icon: Users },
+  { href: "/demo/app/orders", label: "Orders", icon: ClipboardList },
+  { href: "/demo/app/suppliers", label: "Suppliers", icon: Store },
+  { href: "/demo/app/purchases", label: "Purchases", icon: Boxes },
+  { href: "/demo/app/invoices", label: "Invoices", icon: FileText },
+  { href: "/demo/app/payments", label: "Payments", icon: CreditCard },
+  { href: "/demo/app/expenses", label: "Expenses", icon: Wallet },
+  { href: "/demo/app/delivery", label: "Delivery", icon: Truck },
+  { href: "/demo/app/reports", label: "Reports", icon: BarChart3 },
+  { href: "/demo/app/ai", label: "Velnora Intelligence", icon: Sparkles },
+  { href: "/demo/app/notifications", label: "Notifications", icon: Bell },
+  { href: "/demo/app/settings", label: "Settings", icon: Settings },
 ] as const;
 
-const BOTTOM = ["/app", "/app/pos", "/app/orders", "/app/inventory"];
+const BOTTOM = ["/demo/app", "/demo/app/pos", "/demo/app/orders", "/demo/app/inventory"];
 
 function useActive() {
   const p = usePathname();
-  return (href: string) => (href === "/app" ? p === "/app" : p.startsWith(href));
+  return (href: string) => (href === "/demo/app" ? p === "/demo/app" : p.startsWith(href));
 }
 
 function Sidebar({ collapsed }: { collapsed: boolean }) {
@@ -46,7 +46,7 @@ function Sidebar({ collapsed }: { collapsed: boolean }) {
   return (
     <nav aria-label="Application" className="flex h-full flex-col">
       <div className={cn("flex h-16 items-center border-b border-ivory/10", collapsed ? "justify-center" : "px-5")}>
-        {collapsed ? <Mark tone="ivory" /> : <Wordmark tone="ivory" href="/app" />}
+        {collapsed ? <Mark tone="ivory" /> : <Wordmark tone="ivory" href="/demo/app" />}
       </div>
       <ul className="flex-1 space-y-0.5 overflow-y-auto p-2.5">
         {NAV.map(({ href, label, icon: Icon }) => (
@@ -75,9 +75,9 @@ function GlobalSearch() {
     const t = q.trim().toLowerCase();
     if (t.length < 2) return [];
     return [
-      ...products.filter((p) => `${p.name} ${p.sku}`.toLowerCase().includes(t)).slice(0, 4).map((p) => ({ k: `p${p.id}`, label: p.name, kind: "Product", href: "/app/products" })),
-      ...customers.filter((c) => `${c.name} ${c.phone}`.toLowerCase().includes(t)).slice(0, 3).map((c) => ({ k: `c${c.id}`, label: c.name, kind: "Customer", href: "/app/customers" })),
-      ...orders.filter((o) => o.number.toLowerCase().includes(t)).slice(0, 3).map((o) => ({ k: `o${o.id}`, label: o.number, kind: "Order", href: "/app/orders" })),
+      ...products.filter((p) => `${p.name} ${p.sku}`.toLowerCase().includes(t)).slice(0, 4).map((p) => ({ k: `p${p.id}`, label: p.name, kind: "Product", href: "/demo/app/products" })),
+      ...customers.filter((c) => `${c.name} ${c.phone}`.toLowerCase().includes(t)).slice(0, 3).map((c) => ({ k: `c${c.id}`, label: c.name, kind: "Customer", href: "/demo/app/customers" })),
+      ...orders.filter((o) => o.number.toLowerCase().includes(t)).slice(0, 3).map((o) => ({ k: `o${o.id}`, label: o.number, kind: "Order", href: "/demo/app/orders" })),
     ];
   }, [q, products, customers, orders]);
   useEffect(() => {
@@ -145,8 +145,8 @@ function ProfileMenu() {
       <button aria-label="Profile menu" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(!open)} className="grid size-11 place-items-center rounded-full bg-forest text-sm font-semibold text-ivory">DU</button>
       {open && (
         <ul role="menu" className="absolute right-0 top-full z-40 mt-2 w-56 rounded-2xl border border-line bg-white p-1.5 shadow-xl">
-          <li className="px-3 py-2 text-xs text-muted">Demo user<br />No real account — prototype</li>
-          {[["Settings", "/app/settings"], ["Customer display", "/display"], ["Back to website", "/"]].map(([l, h]) => <li key={h} role="none"><Link role="menuitem" href={h} className="flex min-h-11 items-center rounded-xl px-3 text-sm hover:bg-sage/50" onClick={() => setOpen(false)}>{l}</Link></li>)}
+          <li className="px-3 py-2 text-xs text-muted">Public Demo Sandbox<br />Fictional sample data only</li>
+          {[["Demo settings", "/demo/app/settings"], ["Sign in to real workspace", "/login"], ["Customer display", "/display"], ["Back to website", "/"]].map(([l, h]) => <li key={h} role="none"><Link role="menuitem" href={h} className="flex min-h-11 items-center rounded-xl px-3 text-sm hover:bg-sage/50" onClick={() => setOpen(false)}>{l}</Link></li>)}
           <li role="none"><button role="menuitem" className="flex min-h-11 w-full items-center rounded-xl px-3 text-sm hover:bg-sage/50" onClick={() => { setOpen(false); toast("Signed out (demo only — there is no session)", "info"); }}>Sign out (demo)</button></li>
         </ul>
       )}
@@ -161,7 +161,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const [more, setMore] = useState(false);
   useEffect(() => setMore(false), [path]);
-  const current = NAV.find((n) => active(n.href) && (n.href !== "/app" || path === "/app"));
+  const current = NAV.find((n) => active(n.href) && (n.href !== "/demo/app" || path === "/demo/app"));
 
   return (
     <div className="min-h-dvh bg-ivory text-[13.5px]">
@@ -193,7 +193,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main id="main" className="px-3 pb-[calc(var(--safe-bottom)+6.5rem)] pt-5 md:px-6 lg:pb-10">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
             <h1 className="font-display text-3xl tracking-tight md:text-4xl">{current?.label ?? "Dashboard"}</h1>
-            <p className="text-xs text-muted">Prototype · fictional demo data stored in this browser</p>
+            <p className="text-xs text-muted">Public Demo Sandbox · fictional sample data · <Link href="/register" className="font-semibold text-emerald underline">Create real business workspace</Link></p>
           </div>
           {hydrated ? children : <div className="space-y-3" aria-busy="true" aria-label="Loading"><div className="h-28 animate-pulse rounded-2xl bg-charcoal/8" /><div className="h-72 animate-pulse rounded-2xl bg-charcoal/8" /></div>}
         </main>

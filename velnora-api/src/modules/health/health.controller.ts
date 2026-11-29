@@ -1,9 +1,11 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post, ServiceUnavailableException } from "@nestjs/common";
 import { ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
+import { Public } from "../auth/decorators/auth.decorators";
 import { HealthService } from "./health.service";
 import { ValidationProbeDto } from "./dto/echo-validation.dto";
 
 @ApiTags("Foundation & Health")
+@Public()
 @Controller({ path: "health", version: "1" })
 export class HealthController {
   constructor(private readonly healthService: HealthService) {}

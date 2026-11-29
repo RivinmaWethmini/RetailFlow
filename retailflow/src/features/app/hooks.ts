@@ -41,10 +41,10 @@ export interface Note { id: string; title: string; body: string; href: string; t
 export function useNotifications(snap: Snapshot): Note[] {
   return useMemo(() => {
     const out: Note[] = [];
-    buildForecasts(snap).filter((f) => f.status === "critical").slice(0, 6).forEach((f) => out.push({ id: `stock-${f.variant.id}`, tone: "bad", title: `Stockout risk: ${f.product.name}`, body: `${f.variant.color}/${f.variant.size} has ${f.daysCover?.toFixed(1)} days of cover vs ${f.leadTimeDays}-day lead time.`, href: "/app/inventory" }));
+    buildForecasts(snap).filter((f) => f.status === "critical").slice(0, 6).forEach((f) => out.push({ id: `stock-${f.variant.id}`, tone: "bad", title: `Stockout risk: ${f.product.name}`, body: `${f.variant.color}/${f.variant.size} has ${f.daysCover?.toFixed(1)} days of cover vs ${f.leadTimeDays}-day lead time.`, href: "/demo/app/inventory" }));
     const cod = reconcileCod(snap.deliveries, snap.settlements);
-    cod.rows.filter((r) => r.status === "missing" || r.status === "partial").slice(0, 4).forEach((r) => out.push({ id: `cod-${r.tracking}`, tone: "warn", title: `COD ${r.status}: ${r.tracking}`, body: `${r.courier} — expected LKR ${r.expected.toLocaleString("en-US")}.`, href: "/app/delivery" }));
-    snap.orders.filter((o) => o.status === "new" && isActive(o)).slice(0, 4).forEach((o) => out.push({ id: `new-${o.id}`, tone: "info", title: `New ${o.channel} order ${o.number}`, body: "Waiting to be confirmed.", href: "/app/orders" }));
+    cod.rows.filter((r) => r.status === "missing" || r.status === "partial").slice(0, 4).forEach((r) => out.push({ id: `cod-${r.tracking}`, tone: "warn", title: `COD ${r.status}: ${r.tracking}`, body: `${r.courier} — expected LKR ${r.expected.toLocaleString("en-US")}.`, href: "/demo/app/delivery" }));
+    snap.orders.filter((o) => o.status === "new" && isActive(o)).slice(0, 4).forEach((o) => out.push({ id: `new-${o.id}`, tone: "info", title: `New ${o.channel} order ${o.number}`, body: "Waiting to be confirmed.", href: "/demo/app/orders" }));
     return out;
   }, [snap]);
 }

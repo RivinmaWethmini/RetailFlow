@@ -1,0 +1,9 @@
+{
+  "css.customData": [
+    ".vscode/tailwind-css-custom-data.json"
+  ],
+  "eslint.workingDirectories": [
+    { "directory": "retailflow" },
+    { "directory": "velnora-api" }
+  ]
+}

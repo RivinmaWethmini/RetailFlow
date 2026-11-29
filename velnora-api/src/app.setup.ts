@@ -1,6 +1,7 @@
 import { INestApplication, ValidationPipe, VersioningType } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
+import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import type { AppEnv } from "./config/env.validation";
 import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter";
@@ -13,6 +14,7 @@ export function configureApp(app: INestApplication) {
 
   app.useLogger(logger);
   app.enableShutdownHooks();
+  app.use(cookieParser());
 
   // Security headers
   app.use(
@@ -28,7 +30,7 @@ export function configureApp(app: INestApplication) {
     origin: origins,
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "X-Request-Id"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Request-Id", "X-CSRF-Token"],
     exposedHeaders: ["X-Request-Id"],
   });
 

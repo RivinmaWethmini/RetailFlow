@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { AppShell } from "@/features/app/app-shell";
+import { AuthAppShell } from "@/features/app/auth-app-shell";
 
 export const metadata: Metadata = {
-  title: { default: "Dashboard", template: "%s · Velnora" },
+  title: { default: "Workspace", template: "%s · Velnora" },
 };
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  return <AppShell>{children}</AppShell>;
+  return <AuthAppShell>{children}</AuthAppShell>;
 }

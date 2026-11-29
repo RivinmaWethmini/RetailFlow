@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Wordmark } from "@/components/ui/wordmark";
 
 const COLS = [
-  { h: "Product", l: [["Features", "/features"], ["Pricing", "/pricing"], ["Interactive demo", "/demo"], ["Dashboard prototype", "/app"]] },
+  { h: "Product", l: [["Features", "/features"], ["Pricing", "/pricing"], ["Interactive demo", "/demo"], ["Demo dashboard", "/demo/app"], ["Workspace sign in", "/login"]] },
   { h: "Solutions", l: [["Retail shops", "/solutions/retail"], ["Clothing stores", "/solutions/clothing-stores"], ["Online sellers", "/solutions/online-sellers"]] },
   { h: "Company", l: [["About", "/about"], ["Contact", "/contact"], ["Sign in", "/login"], ["Start free trial", "/register"]] },
 ];

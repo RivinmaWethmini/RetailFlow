@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { MotionConfig } from "motion/react";
 import { useAppStore } from "@/store/retail";
 import { Toaster } from "@/components/ui/toast";
+import { AuthProvider } from "@/features/auth/auth-context";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   useEffect(() => {
@@ -14,8 +15,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }, []);
   return (
     <MotionConfig reducedMotion="user">
-      {children}
-      <Toaster />
+      <AuthProvider>
+        {children}
+        <Toaster />
+      </AuthProvider>
     </MotionConfig>
   );
 }

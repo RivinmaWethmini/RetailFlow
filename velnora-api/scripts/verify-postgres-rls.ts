@@ -4,12 +4,14 @@ import path from "node:path";
 import EmbeddedPostgres from "embedded-postgres";
 
 /**
- * Self-contained PostgreSQL 16 verification runner.
- * Spins up a real, local PostgreSQL 16 instance on an ephemeral port (5439),
- * applies init-roles.sql (creating restricted NOBYPASSRLS role `velnora_app`),
- * runs `prisma migrate deploy`, verifies migration reproducibility (second deploy is a no-op),
- * runs deterministic `prisma/seed.ts`, and executes live RLS tenant-isolation integration tests
- * + live `/api/v1/health/ready` DB connectivity verification.
+ * Self-contained live PostgreSQL verification runner for Phase 3.1 + 3.2:
+ *  1. Boots a real local PostgreSQL instance on port 5439.
+ *  2. Creates the restricted NOBYPASSRLS runtime role `velnora_app` (init-roles.sql).
+ *  3. Applies ALL Prisma migrations (3.1 + 3.2) and verifies idempotent re-run.
+ *  4. Runs deterministic 2-tenant seed twice (idempotency check).
+ *  5. Executes ALL live PostgreSQL integration suites:
+ *       - test/tenant-isolation.integration-spec.ts (RLS, composite FKs, pooling)
+ *       - test/auth-rbac.integration-spec.ts (Auth, CSRF, Rotation, Replay, RBAC, Immutability)
  */
 async function main() {
   const port = 5439;
@@ -29,6 +31,51 @@ async function main() {
 
   try {
     await pg.createDatabase("velnora");
+
+    console.log("\n=== 0. Verifying Phase 3.1 -> Phase 3.2 upgrade migration on existing data ===");
+    await pg.createDatabase("velnora_upgrade_check");
+    const upgradeClient = pg.getPgClient("velnora_upgrade_check");
+    await upgradeClient.connect();
+    try {
+      const initSql = fs
+        .readFileSync(path.join(process.cwd(), "docker", "postgres", "init-roles.sql"), "utf8")
+        .replace(/ON DATABASE velnora/g, "ON DATABASE velnora_upgrade_check");
+      const m31 = fs.readFileSync(
+        path.join(process.cwd(), "prisma", "migrations", "20261129000000_init_foundation_rls", "migration.sql"),
+        "utf8",
+      );
+      const m32 = fs.readFileSync(
+        path.join(process.cwd(), "prisma", "migrations", "20261129040000_phase_3_2_auth_rbac", "migration.sql"),
+        "utf8",
+      );
+      await upgradeClient.query(initSql);
+      await upgradeClient.query(m31);
+      // Seed pre-existing Phase 3.1 tenant & user records before applying Phase 3.2 migration
+      await upgradeClient.query(`
+        INSERT INTO tenants (id, slug, name, currency, locale, status, created_at, updated_at)
+        VALUES ('99999999-9999-4999-8999-999999999991', 'legacy-shop', 'Legacy Phase 3.1 Shop', 'LKR', 'en-LK', 'ACTIVE', NOW(), NOW());
+        INSERT INTO users (id, email, password_hash, full_name, status, created_at, updated_at)
+        VALUES ('99999999-9999-4999-8999-999999999992', 'legacy@shop.example', '$argon2id$v=19$m=19456,t=2,p=1$placeholder', 'Legacy Owner', 'ACTIVE', NOW(), NOW());
+      `);
+      await upgradeClient.query(m32);
+      const tRow = await upgradeClient.query(
+        `SELECT slug, category, country, timezone, tax_rate FROM tenants WHERE id = '99999999-9999-4999-8999-999999999991'`,
+      );
+      const uRow = await upgradeClient.query(
+        `SELECT email, token_version FROM users WHERE id = '99999999-9999-4999-8999-999999999992'`,
+      );
+      if (
+        tRow.rows[0]?.category !== "retail" ||
+        tRow.rows[0]?.country !== "LK" ||
+        tRow.rows[0]?.timezone !== "Asia/Colombo" ||
+        uRow.rows[0]?.token_version !== 1
+      ) {
+        throw new Error("Phase 3.1 -> 3.2 upgrade migration did not preserve existing rows with expected defaults");
+      }
+      console.log("Phase 3.1 -> Phase 3.2 upgrade migration preserved pre-existing tenant & user rows cleanly.");
+    } finally {
+      await upgradeClient.end();
+    }
     const client = pg.getPgClient("velnora");
     await client.connect();
     try {
@@ -40,11 +87,12 @@ async function main() {
 
     const env = {
       ...process.env,
-      DATABASE_URL: `postgresql://velnora_app:velnora_app_local_dev@127.0.0.1:${port}/velnora?schema=public`,
+      DATABASE_URL: `postgresql://velnora_app:velnora_app_local_dev@127.0.0.1:${port}/velnora?schema=public&connection_limit=5`,
       DIRECT_DATABASE_URL: `postgresql://velnora_owner:velnora_owner_local_dev@127.0.0.1:${port}/velnora?schema=public`,
+      JWT_ACCESS_SECRET: "integration_test_jwt_secret_key_at_least_32_chars",
     };
 
-    console.log("\n=== 1. Running Prisma migrations (prisma migrate deploy) ===");
+    console.log("\n=== 1. Running Prisma migrations (Phase 3.1 + 3.2) ===");
     execSync("npx prisma migrate deploy", { stdio: "inherit", env });
 
     console.log("\n=== 2. Verifying migration reproducibility (idempotent re-run) ===");
@@ -54,14 +102,18 @@ async function main() {
     execSync("npx tsx prisma/seed.ts", { stdio: "inherit", env });
     execSync("npx tsx prisma/seed.ts", { stdio: "inherit", env });
 
-    console.log("\n=== 4. Running live PostgreSQL RLS tenant-isolation & readiness integration tests ===");
-    execSync("npx jest --config jest.config.cjs --runInBand test/tenant-isolation.integration-spec.ts", {
-      stdio: "inherit",
-      env,
-    });
+    console.log("\n=== 4. Running live PostgreSQL RLS + Auth + RBAC integration suites ===");
+    execSync(
+      "npx jest --config jest.config.cjs --runInBand test/tenant-isolation.integration-spec.ts test/auth-rbac.integration-spec.ts",
+      { stdio: "inherit", env },
+    );
   } finally {
     await pg.stop();
-    fs.rmSync(dataDir, { recursive: true, force: true });
+    try {
+      fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });
+    } catch {
+      // Windows handle release delay
+    }
   }
 }
 
