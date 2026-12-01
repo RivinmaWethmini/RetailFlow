@@ -80,15 +80,34 @@ async function main() {
   console.log("\n✔ Velnora API ready at http://localhost:4000/api/v1 (Swagger: http://localhost:4000/api/docs)");
 
   const webDir = path.resolve(process.cwd(), "..", "retailflow");
-  const webProc = spawn(
+  let shuttingDown = false;
+  let webProc = spawn(
     process.execPath,
-    ["--max-old-space-size=384", "./node_modules/next/dist/bin/next", "start", "-p", "3000"],
+    ["--max-old-space-size=512", "./node_modules/next/dist/bin/next", "start", "-p", "3000"],
     {
       cwd: webDir,
       env: { ...process.env, NEXT_PUBLIC_API_URL: "http://localhost:4000/api/v1" },
       stdio: "inherit",
     },
   );
+  const attachWebWatchdog = (proc: ReturnType<typeof spawn>) => {
+    proc.on("exit", (code) => {
+      if (!shuttingDown) {
+        console.warn(`[Velnora] Web server exited (${code ?? "signal"}), restarting on :3000...`);
+        webProc = spawn(
+          process.execPath,
+          ["--max-old-space-size=512", "./node_modules/next/dist/bin/next", "start", "-p", "3000"],
+          {
+            cwd: webDir,
+            env: { ...process.env, NEXT_PUBLIC_API_URL: "http://localhost:4000/api/v1" },
+            stdio: "inherit",
+          },
+        );
+        attachWebWatchdog(webProc);
+      }
+    });
+  };
+  attachWebWatchdog(webProc);
 
   await waitForUrl("http://127.0.0.1:3000", 90_000);
   console.log("✔ Velnora Web ready at http://localhost:3000");
@@ -98,6 +117,7 @@ async function main() {
   console.log("  • Public Demo Sandbox:     http://localhost:3000/demo/app\n");
 
   const shutdown = async () => {
+    shuttingDown = true;
     if (!webProc.killed) webProc.kill("SIGTERM");
     if (!apiProc.killed) apiProc.kill("SIGTERM");
     await pg.stop();
