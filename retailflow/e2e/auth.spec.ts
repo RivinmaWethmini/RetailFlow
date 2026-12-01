@@ -323,4 +323,62 @@ test.describe("Phase 3.2 – 3.4 Authenticated Business Mode E2E (Live API + Pos
     expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "public-tracking-mobile-390.png"), fullPage: true });
   });
+
+  test("Phase 3.6: Business Analytics, Fashion Intelligence, Dead Stock, Financial Reports & Decision Intelligence", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/login", { waitUntil: "domcontentloaded" });
+    await page.getByLabel("Email address").fill("nimali@lankalinen.example");
+    await page.getByLabel("Password", { exact: true }).fill("VelnoraDev#2026");
+    await page.getByRole("button", { name: /^Sign in$/i }).click();
+    await expect(page).toHaveURL(/\/app$/);
+
+    // 1. Reports & Business Analytics (all 5 tabs)
+    await page.getByRole("link", { name: /^Reports$/i }).first().click();
+    await expect(page.getByRole("tab", { name: /Executive overview/i })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Net sales/i).first()).toBeVisible({ timeout: 15_000 });
+
+    await page.getByRole("tab", { name: /Fashion & products/i }).click();
+    await expect(page.getByText(/Size demand/i).first()).toBeVisible({ timeout: 15_000 });
+
+    await page.getByRole("tab", { name: /Customer & delivery/i }).click();
+    await expect(page.getByText(/Returning customer rate/i).first()).toBeVisible({ timeout: 15_000 });
+
+    await page.getByRole("tab", { name: /Dead stock detector/i }).click();
+    await expect(page.getByText(/Slow-moving variants/i).first()).toBeVisible({ timeout: 15_000 });
+
+    await page.getByRole("tab", { name: /Financial reports/i }).click();
+    await expect(page.getByRole("button", { name: /Export CSV/i })).toBeVisible({ timeout: 15_000 });
+
+    // 2. Velnora Decision Intelligence (all 4 tabs + What-If simulation)
+    await page.getByRole("link", { name: /^Intelligence$/i }).first().click();
+    await expect(page.getByRole("tab", { name: /Business health score/i })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Sales performance/i).first()).toBeVisible({ timeout: 15_000 });
+
+    await page.getByRole("tab", { name: /Profit leak detector/i }).click();
+    await expect(page.getByText(/Confirmed financial losses/i).first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Potential financial risks/i).first()).toBeVisible();
+
+    await page.getByRole("tab", { name: /What-if simulator/i }).click();
+    await expect(page.getByRole("button", { name: /Run simulation/i })).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: /Run simulation/i }).click();
+    await expect(page.getByText(/Simulation assumptions/i).first()).toBeVisible({ timeout: 15_000 });
+
+    await page.getByRole("tab", { name: /Smart reorder assistant/i }).click();
+    await expect(page.getByText(/Statistical reorder recommendations/i).first()).toBeVisible({ timeout: 15_000 });
+
+    // 3. Personal Velnora Assistant Chatbot — live DB-grounded Q&A
+    await page.getByRole("button", { name: /Open Velnora Assistant/i }).click();
+    await expect(page.getByRole("region", { name: /Velnora Business Assistant/i })).toBeVisible();
+    await page.getByRole("button", { name: /How are my sales and profit/i }).click();
+    await expect(page.getByText(/Net sales/i).last()).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: /Close assistant/i }).click();
+
+    // Verify clean mobile 390px layout & zero developer jargon
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
+    const bodyText = await page.locator("body").innerText();
+    expect(bodyText).not.toMatch(/PostgreSQL|Live API|Database backed/i);
+  });
 });

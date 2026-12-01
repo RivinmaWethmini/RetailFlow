@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  BarChart3,
   Bell,
   Building2,
   ChevronsLeft,
@@ -21,6 +22,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   ShoppingCart,
+  Sparkles,
   Store,
   Truck,
   Users,
@@ -34,6 +36,7 @@ import { useAuth } from "@/features/auth/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { useUi } from "./hooks";
+import { VelnoraChatbot } from "./velnora-chatbot";
 
 export const AUTH_NAV = [
   { href: "/app", label: "Overview", icon: LayoutDashboard },
@@ -48,6 +51,8 @@ export const AUTH_NAV = [
   { href: "/app/payments", label: "Payments", icon: CreditCard },
   { href: "/app/expenses", label: "Expenses", icon: Receipt },
   { href: "/app/suppliers", label: "Suppliers", icon: Store },
+  { href: "/app/reports", label: "Reports", icon: BarChart3 },
+  { href: "/app/ai", label: "Intelligence", icon: Sparkles },
   { href: "/app/notifications", label: "Notifications", icon: Bell },
   { href: "/app/settings", label: "Settings", icon: Settings },
 ] as const;
@@ -205,7 +210,7 @@ export function AuthAppShell({ children }: { children: React.ReactNode }) {
   const current = AUTH_NAV.find((n) => active(n.href) && (n.href !== "/app" || path === "/app"));
 
   return (
-    <div className="min-h-dvh bg-ivory text-[13.5px]">
+    <div className="min-h-dvh overflow-x-clip bg-ivory text-[13.5px]">
       <aside className={cn("on-dark fixed inset-y-0 left-0 z-30 hidden bg-forest transition-[width] duration-300 lg:block", collapsed ? "w-[4.5rem]" : "w-60")}>
         <nav aria-label="Workspace navigation" className="flex h-full flex-col">
           <div className={cn("flex h-16 items-center border-b border-ivory/10", collapsed ? "justify-center" : "px-5")}>
@@ -342,6 +347,7 @@ export function AuthAppShell({ children }: { children: React.ReactNode }) {
           </ul>
         </DialogContent>
       </Dialog>
+      <VelnoraChatbot />
     </div>
   );
 }

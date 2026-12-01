@@ -98,9 +98,19 @@ async function main() {
         ),
         "utf8",
       );
+      const m36 = fs.readFileSync(
+        path.join(
+          process.cwd(),
+          "prisma",
+          "migrations",
+          "20261201180000_phase_3_6_analytics_indexes",
+          "migration.sql",
+        ),
+        "utf8",
+      );
       await upgradeClient.query(initSql);
       await upgradeClient.query(m31);
-      // Seed pre-existing Phase 3.1 tenant & user records before applying Phase 3.2 - 3.5C migrations
+      // Seed pre-existing Phase 3.1 tenant & user records before applying Phase 3.2 - 3.6 migrations
       await upgradeClient.query(`
         INSERT INTO tenants (id, slug, name, currency, locale, status, created_at, updated_at)
         VALUES ('99999999-9999-4999-8999-999999999991', 'legacy-shop', 'Legacy Phase 3.1 Shop', 'LKR', 'en-LK', 'ACTIVE', NOW(), NOW());
@@ -113,6 +123,7 @@ async function main() {
       await upgradeClient.query(m35a);
       await upgradeClient.query(m35b);
       await upgradeClient.query(m35c);
+      await upgradeClient.query(m36);
       const tRow = await upgradeClient.query(
         `SELECT slug, category, country, timezone, tax_rate, invoice_prefix FROM tenants WHERE id = '99999999-9999-4999-8999-999999999991'`,
       );
@@ -164,9 +175,9 @@ async function main() {
     execSync("npx tsx prisma/seed.ts", { stdio: "inherit", env });
     execSync("npx tsx prisma/seed.ts", { stdio: "inherit", env });
 
-    console.log("\n=== 4. Running ALL 7 live PostgreSQL RLS + Phase 3.2-3.5C integration suites ===");
+    console.log("\n=== 4. Running ALL 8 live PostgreSQL RLS + Phase 3.2-3.6 integration suites ===");
     execSync(
-      "npx jest --config jest.config.cjs --runInBand test/tenant-isolation.integration-spec.ts test/auth-rbac.integration-spec.ts test/catalog-inventory.integration-spec.ts test/pos-sales-media.integration-spec.ts test/crm-online-orders.integration-spec.ts test/delivery-tracking.integration-spec.ts test/operations-cod-finance.integration-spec.ts",
+      "npx jest --config jest.config.cjs --runInBand test/tenant-isolation.integration-spec.ts test/auth-rbac.integration-spec.ts test/catalog-inventory.integration-spec.ts test/pos-sales-media.integration-spec.ts test/crm-online-orders.integration-spec.ts test/delivery-tracking.integration-spec.ts test/operations-cod-finance.integration-spec.ts test/analytics-intelligence.integration-spec.ts",
       { stdio: "inherit", env },
     );
   } finally {

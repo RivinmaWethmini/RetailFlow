@@ -133,6 +133,20 @@ const EXPLICIT_LABELS: Record<string, string> = {
   SUCCESS: "Completed",
   FAILURE: "Failed",
   DENIED: "Restricted",
+
+  // Analytics & Intelligence statuses
+  STRONG: "Strong",
+  NEEDS_ATTENTION: "Needs attention",
+  CRITICAL: "Critical",
+  INSUFFICIENT_DATA: "Insufficient data",
+  REORDER_SOON: "Reorder soon",
+  CONFIRMED_LOSS: "Confirmed loss",
+  POTENTIAL_RISK: "Potential risk",
+  RECOVERABLE_OUTSTANDING: "Recoverable balance",
+  CAPITAL_TIED_UP: "Capital tied up",
+  HIGH: "High",
+  MEDIUM: "Medium",
+  LOW: "Low",
 };
 
 /** Converts any enum value or technical identifier into clean sentence-case display text with zero underscores. */

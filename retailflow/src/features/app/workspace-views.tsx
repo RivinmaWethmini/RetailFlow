@@ -92,6 +92,26 @@ export function WorkspaceOverview() {
                 <Package className="size-4" aria-hidden /> Manage products
               </ButtonLink>
             )}
+            {hasPermission("reports.read") && (
+              <>
+                <ButtonLink
+                  href="/app/reports"
+                  variant="outline"
+                  size="sm"
+                  className="border-ivory/35 text-ivory hover:border-ivory hover:bg-ivory/10"
+                >
+                  <TrendingUp className="size-4" aria-hidden /> Analytics & reports
+                </ButtonLink>
+                <ButtonLink
+                  href="/app/ai"
+                  variant="outline"
+                  size="sm"
+                  className="border-ivory/35 text-ivory hover:border-ivory hover:bg-ivory/10"
+                >
+                  <Sparkles className="size-4" aria-hidden /> Business intelligence
+                </ButtonLink>
+              </>
+            )}
             <ButtonLink
               href="/app/settings"
               variant="outline"

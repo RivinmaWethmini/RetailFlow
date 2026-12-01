@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { PrismaClient } from "@prisma/client";
 import { SEED_DEV_PASSWORD } from "../prisma/seed";
 
 const API_BASE = (process.env.VELNORA_API_URL ?? "http://127.0.0.1:4000/api/v1").replace(/\/+$/, "");
@@ -823,6 +824,307 @@ async function main() {
       await api("/finance/expenses", token, { method: "POST", body: ex });
     }
     console.log(`✔ ${sampleExpenses.length} business expenses recorded`);
+  }
+
+  // =========================================================================
+  // Phase 3.6 Multi-Month Business Intelligence Showcase Extension
+  // (Strictly for Lanka Linen Co. — never affects newly registered stores!)
+  // =========================================================================
+  const directUrl =
+    process.env.SHOWCASE_DIRECT_DATABASE_URL ??
+    "postgresql://velnora_owner:velnora_owner_local_dev@127.0.0.1:5439/velnora?schema=public";
+  const ownerDb = new PrismaClient({ datasources: { db: { url: directUrl } } });
+  try {
+    const shirtM = variantBySku.get("LL-SHIRT-IVR-M");
+    const shirtL = variantBySku.get("LL-SHIRT-FOR-L");
+    const sneaker41 = variantBySku.get("LL-SNK-WHT-41");
+    const jacketSlow = variantBySku.get("LL-JKT-IND-L");
+    const capOs = variantBySku.get("LL-CAP-SND-OS");
+
+    if (shirtM && shirtL && sneaker41 && dressM && teeM35 && hoodieM35 && trousers32_35 && toteIvr35 && capOs) {
+      const historicalOrders: Array<{
+        key: string;
+        daysAgo: number;
+        channel: "POS" | "WHATSAPP" | "INSTAGRAM" | "WEBSITE";
+        customerKey?: string;
+        discount?: number;
+        lines: Array<{ variantId: string; quantity: number }>;
+      }> = [
+        { key: "showcase-36-hist-01", daysAgo: 98, channel: "POS", customerKey: "dilini jayawardena", lines: [{ variantId: dressM.id, quantity: 2 }, { variantId: toteIvr35.id, quantity: 1 }] },
+        { key: "showcase-36-hist-02", daysAgo: 86, channel: "WHATSAPP", customerKey: "kavinda ratnayake", lines: [{ variantId: shirtM.id, quantity: 2 }, { variantId: trousers32_35.id, quantity: 1 }] },
+        { key: "showcase-36-hist-03", daysAgo: 75, channel: "INSTAGRAM", customerKey: "senuri fernando", lines: [{ variantId: teeM35.id, quantity: 3 }, { variantId: capOs.id, quantity: 2 }] },
+        { key: "showcase-36-hist-04", daysAgo: 64, channel: "POS", customerKey: "nadeesha perera", lines: [{ variantId: sneaker41.id, quantity: 1 }, { variantId: hoodieM35.id, quantity: 2 }] },
+        { key: "showcase-36-hist-05", daysAgo: 52, channel: "WEBSITE", customerKey: "tharushi mendis", lines: [{ variantId: dressM.id, quantity: 2 }, { variantId: shirtL.id, quantity: 2 }] },
+        { key: "showcase-36-hist-06", daysAgo: 44, channel: "WHATSAPP", customerKey: "dilini jayawardena", lines: [{ variantId: shirtM.id, quantity: 3 }, { variantId: toteIvr35.id, quantity: 2 }] },
+        { key: "showcase-36-hist-07", daysAgo: 35, channel: "POS", customerKey: "kavinda ratnayake", discount: 5000, lines: [{ variantId: sneaker41.id, quantity: 2 }, { variantId: teeM35.id, quantity: 2 }] },
+        { key: "showcase-36-hist-08", daysAgo: 24, channel: "INSTAGRAM", customerKey: "nadeesha perera", lines: [{ variantId: dressM.id, quantity: 2 }, { variantId: hoodieM35.id, quantity: 1 }] },
+        { key: "showcase-36-hist-09", daysAgo: 18, channel: "POS", customerKey: "senuri fernando", lines: [{ variantId: trousers32_35.id, quantity: 2 }, { variantId: shirtM.id, quantity: 2 }] },
+        { key: "showcase-36-hist-10", daysAgo: 11, channel: "WHATSAPP", customerKey: "dilini jayawardena", lines: [{ variantId: dressM.id, quantity: 2 }, { variantId: shirtL.id, quantity: 1 }, { variantId: capOs.id, quantity: 1 }] },
+        { key: "showcase-36-hist-11", daysAgo: 6, channel: "WEBSITE", customerKey: "ashan de silva", lines: [{ variantId: teeM35.id, quantity: 3 }, { variantId: hoodieM35.id, quantity: 1 }] },
+        { key: "showcase-36-hist-12", daysAgo: 3, channel: "POS", customerKey: "nadeesha perera", lines: [{ variantId: sneaker41.id, quantity: 1 }, { variantId: shirtM.id, quantity: 2 }, { variantId: toteIvr35.id, quantity: 1 }] },
+      ];
+
+      // Ensure plenty of stock before historical orders so demo never goes negative
+      await api("/inventory/receipts", token, {
+        method: "POST",
+        body: {
+          locationId: mainLocationId,
+          referenceNumber: "GRN-HIST-RESTOCK-36",
+          notes: "Seasonal replenishment stock",
+          lines: [
+            { variantId: dressM.id, quantity: 14 },
+            { variantId: shirtM.id, quantity: 18 },
+            { variantId: shirtL.id, quantity: 10 },
+            { variantId: sneaker41.id, quantity: 8 },
+            { variantId: teeM35.id, quantity: 16 },
+            { variantId: hoodieM35.id, quantity: 10 },
+            { variantId: trousers32_35.id, quantity: 10 },
+            { variantId: toteIvr35.id, quantity: 12 },
+            { variantId: capOs.id, quantity: 10 },
+          ],
+        },
+      }).catch(() => undefined);
+
+      for (const h of historicalOrders) {
+        const ts = new Date(Date.now() - h.daysAgo * 86_400_000);
+        const custId = h.customerKey ? custByName.get(h.customerKey) : undefined;
+        let orderId: string | undefined;
+        let wasReplay = false;
+
+        if (h.channel === "POS") {
+          // Estimate total from variant selling prices to pay cleanly
+          const estTotal = h.lines.reduce((sum, l) => {
+            const match = Array.from(variantBySku.values()).find((v) => v.id === l.variantId);
+            return sum + (match?.sellingPrice ?? 5000) * l.quantity;
+          }, 0) - (h.discount ?? 0);
+          const res = await api<{ orderId: string; idempotentReplay?: boolean }>("/pos/checkout", token, {
+            method: "POST",
+            body: {
+              idempotencyKey: h.key,
+              locationId: mainLocationId,
+              customerId: custId,
+              orderDiscount: h.discount ?? 0,
+              discountReason: h.discount ? "VIP seasonal promotion" : undefined,
+              lines: h.lines,
+              payments: [{ method: h.daysAgo % 2 === 0 ? "CARD_TERMINAL" : "CASH", amount: Math.max(0, estTotal) }],
+            },
+          });
+          orderId = res.orderId;
+          wasReplay = Boolean(res.idempotentReplay);
+        } else {
+          const estTotal = h.lines.reduce((sum, l) => {
+            const match = Array.from(variantBySku.values()).find((v) => v.id === l.variantId);
+            return sum + (match?.sellingPrice ?? 5000) * l.quantity;
+          }, 0) + 450;
+          const res = await api<{ orderId: string; idempotentReplay?: boolean }>("/orders/online", token, {
+            method: "POST",
+            body: {
+              idempotencyKey: h.key,
+              channel: h.channel,
+              locationId: mainLocationId,
+              customerId: custId,
+              lines: h.lines,
+              deliveryCharge: 450,
+              paymentMethod: "BANK_TRANSFER",
+              initialPaymentAmount: estTotal,
+              confirmImmediately: true,
+              notes: "Completed seasonal online order",
+            },
+          });
+          orderId = res.orderId;
+          wasReplay = Boolean(res.idempotentReplay);
+        }
+
+        if (orderId) {
+          await ownerDb.salesOrder.update({ where: { id: orderId }, data: { createdAt: ts, updatedAt: ts } });
+          await ownerDb.salesOrderItem.updateMany({ where: { orderId }, data: { createdAt: ts } });
+          await ownerDb.payment.updateMany({ where: { orderId }, data: { createdAt: ts } });
+        }
+      }
+
+      // 1 damaged stock write-off (idempotent) for Profit Leak Detector -> Confirmed Losses
+      await api("/inventory/adjustments", token, {
+        method: "POST",
+        body: {
+          variantId: teeM35.id,
+          locationId: mainLocationId,
+          movementType: "DAMAGE",
+          quantity: 1,
+          reason: "Display garment ink stain written off",
+          idempotencyKey: "showcase-36-damage-1",
+        },
+      }).catch(() => undefined);
+
+      // Historical monthly operating expenses (3 prior months) + 1 duplicate candidate for Profit Leak Detector
+      const allExps = await api<{ items: Array<{ description: string }> }>("/finance/expenses", token);
+      if (!allExps.items.some((e) => e.description.includes("Month -1"))) {
+        const histExps = [
+          { daysAgo: 32, category: "Rent & Store Lease", description: "Colombo 07 Flagship lease (Month -1)", amount: 145000, vendorName: "Horton Properties" },
+          { daysAgo: 62, category: "Rent & Store Lease", description: "Colombo 07 Flagship lease (Month -2)", amount: 145000, vendorName: "Horton Properties" },
+          { daysAgo: 92, category: "Rent & Store Lease", description: "Colombo 07 Flagship lease (Month -3)", amount: 145000, vendorName: "Horton Properties" },
+          { daysAgo: 40, category: "Marketing & Photography", description: "Instagram reel shoot & styling (Month -1)", amount: 26000, vendorName: "Colombo Studio Loft" },
+          { daysAgo: 1, category: "Packaging & Labels", description: "Custom linen garment boxes (re-billed check)", amount: 18500, vendorName: "Ceylon Pack Co." },
+        ];
+        for (const hx of histExps) {
+          const d = new Date(Date.now() - hx.daysAgo * 86_400_000).toISOString();
+          await api("/finance/expenses", token, {
+            method: "POST",
+            body: {
+              category: hx.category,
+              description: hx.description,
+              amount: hx.amount,
+              vendorName: hx.vendorName,
+              expenseDate: d,
+            },
+          });
+        }
+      }
+
+      // Overdue delivered COD parcel (5 days old) for Profit Leak Detector -> Recoverable Outstanding
+      if (domexId && custByName.get("kavinda ratnayake")) {
+        const overdueOrder = await api<{ orderId: string; idempotentReplay?: boolean }>("/orders/online", token, {
+          method: "POST",
+          body: {
+            idempotencyKey: "showcase-36-overdue-cod",
+            channel: "WHATSAPP",
+            locationId: mainLocationId,
+            customerId: custByName.get("kavinda ratnayake"),
+            lines: [{ variantId: shirtL.id, quantity: 1 }],
+            deliveryCharge: 450,
+            paymentMethod: "CASH_ON_DELIVERY",
+            confirmImmediately: true,
+          },
+        });
+        const shipsNow = await api<Array<{ id: string; orderId: string }>>("/delivery/shipments", token);
+        if (!shipsNow.some((s) => s.orderId === overdueOrder.orderId)) {
+          const pOverdue = await api<{ id: string }>(`/delivery/orders/${overdueOrder.orderId}/shipments`, token, {
+            method: "POST",
+            body: { courierId: domexId },
+          });
+          await api(`/delivery/shipments/${pOverdue.id}/pack`, token, { method: "POST", body: { verifyAllItems: true } });
+          await api(`/delivery/shipments/${pOverdue.id}/dispatch`, token, {
+            method: "POST",
+            body: { courierId: domexId, trackingNumber: "DMX-LK-2026-55912", locationLabel: "Colombo Dispatch" },
+          });
+          await api(`/delivery/shipments/${pOverdue.id}/events`, token, {
+            method: "POST",
+            body: { status: "DELIVERED", title: "Delivered — awaiting COD remittance", locationLabel: "Colombo 03 Hub" },
+          });
+          const fiveDaysAgo = new Date(Date.now() - 5 * 86_400_000);
+          await ownerDb.shipment.update({
+            where: { id: pOverdue.id },
+            data: { deliveredAt: fiveDaysAgo, createdAt: new Date(Date.now() - 7 * 86_400_000) },
+          });
+        }
+      }
+
+      // Age 1 slow-moving variant (LL-JKT-IND-L) by 58 days so Dead Stock Detector & Capital Tied Up look authentic
+      if (jacketSlow) {
+        const agedDate = new Date(Date.now() - 58 * 86_400_000);
+        await ownerDb.productVariant.update({
+          where: { id: jacketSlow.id },
+          data: { createdAt: agedDate },
+        });
+        await ownerDb.stockMovement.updateMany({
+          where: { variantId: jacketSlow.id, movementType: { in: ["OPENING_BALANCE", "STOCK_RECEIPT"] } },
+          data: { createdAt: agedDate },
+        });
+      }
+
+      // Stage E: Packed parcel awaiting dispatch + Stage F: Returned parcel (so EVERY shipment state is visible!)
+      if (domexId && prontoId && custByName.get("ashan de silva") && custByName.get("nadeesha perera")) {
+        const existingShipsForStages = await api<Array<{ id: string; orderId: string; status: string }>>("/delivery/shipments", token);
+        if (!existingShipsForStages.some((s) => s.status === "PACKED")) {
+          const packedOrder = await api<{ orderId: string }>("/orders/online", token, {
+            method: "POST",
+            body: {
+              idempotencyKey: "showcase-36-packed-parcel",
+              channel: "INSTAGRAM",
+              locationId: mainLocationId,
+              customerId: custByName.get("nadeesha perera"),
+              lines: [{ variantId: dressM.id, quantity: 1 }],
+              deliveryCharge: 450,
+              paymentMethod: "BANK_TRANSFER",
+              initialPaymentAmount: 10250,
+              paymentReference: "HNB-2026-7731",
+              confirmImmediately: true,
+              notes: "Packed & verified — awaiting afternoon courier pickup",
+            },
+          });
+          if (!existingShipsForStages.some((s) => s.orderId === packedOrder.orderId)) {
+            const pPack = await api<{ id: string }>(`/delivery/orders/${packedOrder.orderId}/shipments`, token, {
+              method: "POST",
+              body: { courierId: domexId, packingNotes: "Gift wrapped — ready for Domex pickup" },
+            });
+            await api(`/delivery/shipments/${pPack.id}/pack`, token, {
+              method: "POST",
+              body: { weightGrams: 520, verifyAllItems: true },
+            });
+          }
+        }
+        if (!existingShipsForStages.some((s) => s.status === "RETURNED")) {
+          const returnedOrder = await api<{ orderId: string }>("/orders/online", token, {
+            method: "POST",
+            body: {
+              idempotencyKey: "showcase-36-returned-parcel-2",
+              channel: "WEBSITE",
+              locationId: mainLocationId,
+              customerId: custByName.get("ashan de silva"),
+              lines: [{ variantId: capOs.id, quantity: 1 }],
+              deliveryCharge: 400,
+              paymentMethod: "CASH_ON_DELIVERY",
+              confirmImmediately: true,
+              notes: "Customer requested return after missed delivery attempt",
+            },
+          });
+          if (!existingShipsForStages.some((s) => s.orderId === returnedOrder.orderId)) {
+            const pRet = await api<{ id: string }>(`/delivery/orders/${returnedOrder.orderId}/shipments`, token, {
+              method: "POST",
+              body: { courierId: prontoId },
+            });
+            await api(`/delivery/shipments/${pRet.id}/pack`, token, { method: "POST", body: { verifyAllItems: true } });
+            await api(`/delivery/shipments/${pRet.id}/dispatch`, token, {
+              method: "POST",
+              body: { courierId: prontoId, trackingNumber: "PRN-LK-2026-44902", locationLabel: "Colombo Dispatch" },
+            });
+            await api(`/delivery/shipments/${pRet.id}/events`, token, {
+              method: "POST",
+              body: {
+                status: "RETURNED",
+                title: "Parcel returned to sender after two unsuccessful attempts",
+                locationLabel: "Galle Delivery Station",
+              },
+            });
+          }
+        }
+      }
+
+      // Record 1 supplier unit-cost increase (+12%) so Supplier Cost Inflation shows cleanly in Profit Leak Detector
+      if (supKwm && shirtM) {
+        await ownerDb.supplierVariantCost.upsert({
+          where: {
+            tenantId_supplierId_variantId: {
+              tenantId: (await ownerDb.productVariant.findUniqueOrThrow({ where: { id: shirtM.id }, select: { tenantId: true } })).tenantId,
+              supplierId: supKwm,
+              variantId: shirtM.id,
+            },
+          },
+          update: { unitCost: 3980, isPreferred: true, leadTimeDays: 7 },
+          create: {
+            tenantId: (await ownerDb.productVariant.findUniqueOrThrow({ where: { id: shirtM.id }, select: { tenantId: true } })).tenantId,
+            supplierId: supKwm,
+            variantId: shirtM.id,
+            unitCost: 3980,
+            isPreferred: true,
+            leadTimeDays: 7,
+          },
+        });
+      }
+
+      console.log("✔ Phase 3.6 multi-month BI history, slow-moving stock & operational anomaly showcase ready");
+    }
+  } finally {
+    await ownerDb.$disconnect();
   }
 
   const dash = await api<{
