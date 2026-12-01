@@ -614,13 +614,13 @@ async function main() {
   console.log(`✔ Couriers ready (${courierByCode.size} partners)`);
 
   // 12. Create multi-channel online orders across ALL fulfillment stages + a camera-ready tracked parcel
-  const teeM = variantBySku.get("LL-TEE-IVR-M");
-  const hoodieM = variantBySku.get("LL-HDY-FOR-M");
-  const trousers32 = variantBySku.get("LL-TRS-SND-32");
-  const toteIvr = variantBySku.get("LL-TOT-IVR-STD");
+  const teeM35 = variantBySku.get("LL-TEE-IVR-M");
+  const hoodieM35 = variantBySku.get("LL-HDY-FOR-M");
+  const trousers32_35 = variantBySku.get("LL-TRS-SND-32");
+  const toteIvr35 = variantBySku.get("LL-TOT-IVR-STD");
   let showcaseTrackingPath: string | null = null;
 
-  if (dressM && teeM && hoodieM && trousers32 && toteIvr && diliniId && domexId && prontoId) {
+  if (dressM && teeM35 && hoodieM35 && trousers32_35 && toteIvr35 && diliniId && domexId && prontoId) {
     // Stage A: Pending WhatsApp order awaiting confirmation
     await api("/orders/online", token, {
       method: "POST",
@@ -629,7 +629,7 @@ async function main() {
         channel: "WHATSAPP",
         locationId: mainLocationId,
         customerId: custByName.get("ashan de silva"),
-        lines: [{ variantId: teeM.id, quantity: 2 }],
+        lines: [{ variantId: teeM35.id, quantity: 2 }],
         deliveryCharge: 450,
         paymentMethod: "CASH_ON_DELIVERY",
         confirmImmediately: false,
@@ -645,7 +645,7 @@ async function main() {
         channel: "INSTAGRAM",
         locationId: mainLocationId,
         customerId: custByName.get("tharushi mendis"),
-        lines: [{ variantId: toteIvr.id, quantity: 1 }],
+        lines: [{ variantId: toteIvr35.id, quantity: 1 }],
         deliveryCharge: 400,
         paymentMethod: "BANK_TRANSFER",
         initialPaymentAmount: 4600,
@@ -665,7 +665,7 @@ async function main() {
         customerId: diliniId,
         lines: [
           { variantId: dressM.id, quantity: 1 },
-          { variantId: toteIvr.id, quantity: 1 },
+          { variantId: toteIvr35.id, quantity: 1 },
         ],
         deliveryCharge: 450,
         paymentMethod: "CASH_ON_DELIVERY",
@@ -732,7 +732,7 @@ async function main() {
         channel: "FACEBOOK",
         locationId: mainLocationId,
         customerId: custByName.get("senuri fernando"),
-        lines: [{ variantId: hoodieM.id, quantity: 1 }],
+        lines: [{ variantId: hoodieM35.id, quantity: 1 }],
         deliveryCharge: 400,
         paymentMethod: "CASH_ON_DELIVERY",
         confirmImmediately: true,
@@ -768,15 +768,15 @@ async function main() {
   // 13. Purchase Order + Partial GRN + Supplier Invoice & Payment + Business Expenses
   const existingPos = await api<Array<{ id: string }>>("/purchases/orders", token);
   const supKwm = supByCode.get("SUP-KWM");
-  if (existingPos.length === 0 && supKwm && trousers32) {
+  if (existingPos.length === 0 && supKwm && trousers32_35) {
     const po = await api<{ id: string; items: Array<{ id: string }> }>("/purchases/orders", token, {
       method: "POST",
       body: {
-        supplierId: supKwm.id,
+        supplierId: supKwm,
         locationId: mainLocationId,
         approveImmediately: true,
         notes: "Holiday linen restock batch",
-        items: [{ variantId: trousers32.id, orderedQuantity: 20, unitCost: 4100 }],
+        items: [{ variantId: trousers32_35.id, orderedQuantity: 20, unitCost: 4100 }],
       },
     });
     await api(`/purchases/orders/${po.id}/receive`, token, {
@@ -790,7 +790,7 @@ async function main() {
     const supInv = await api<{ id: string }>("/purchases/invoices", token, {
       method: "POST",
       body: {
-        supplierId: supKwm.id,
+        supplierId: supKwm,
         purchaseOrderId: po.id,
         invoiceNumber: "KWM-2026-0881",
         totalAmount: 82000,
@@ -800,7 +800,7 @@ async function main() {
     await api("/purchases/payments", token, {
       method: "POST",
       body: {
-        supplierId: supKwm.id,
+        supplierId: supKwm,
         supplierInvoiceId: supInv.id,
         method: "BANK_TRANSFER",
         amount: 45000,
