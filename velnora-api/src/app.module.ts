@@ -14,6 +14,7 @@ import { TenantsModule } from "./modules/tenants/tenants.module";
 import { UsersModule } from "./modules/users/users.module";
 import { ProductsModule } from "./modules/products/products.module";
 import { InventoryModule } from "./modules/inventory/inventory.module";
+import { MediaModule } from "./modules/media/media.module";
 import { PosModule } from "./modules/pos/pos.module";
 import { OrdersModule } from "./modules/orders/orders.module";
 import { CustomersModule } from "./modules/customers/customers.module";
@@ -51,6 +52,7 @@ import { IntelligenceModule } from "./modules/intelligence/intelligence.module";
     TenantsModule,
     UsersModule,
     ProductsModule,
+    MediaModule,
     InventoryModule,
     PosModule,
     OrdersModule,

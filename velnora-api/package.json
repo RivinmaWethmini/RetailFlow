@@ -17,13 +17,16 @@
     "lint": "eslint \"{src,test,prisma,scripts}/**/*.ts\"",
     "typecheck": "tsc --noEmit",
     "test": "jest --config jest.config.cjs --testPathIgnorePatterns=integration-spec\\.ts$",
-    "test:integration": "jest --config jest.config.cjs --runInBand test/tenant-isolation.integration-spec.ts test/auth-rbac.integration-spec.ts test/catalog-inventory.integration-spec.ts",
+    "test:integration": "jest --config jest.config.cjs --runInBand test/tenant-isolation.integration-spec.ts test/auth-rbac.integration-spec.ts test/catalog-inventory.integration-spec.ts test/pos-sales-media.integration-spec.ts",
     "test:integration:local": "tsx scripts/verify-postgres-rls.ts",
     "test:all": "jest --config jest.config.cjs --runInBand",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate deploy",
     "prisma:migrate:dev": "prisma migrate dev",
-    "prisma:seed": "tsx prisma/seed.ts"
+    "prisma:seed": "tsx prisma/seed.ts",
+    "showcase:populate": "tsx scripts/populate-showcase-data.ts",
+    "showcase:reset": "tsx scripts/reset-showcase-data.ts",
+    "benchmark:local": "tsx scripts/load-benchmark.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.0",

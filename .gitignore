@@ -17,6 +17,8 @@ coverage/
 # Test & local DB artifacts
 .pg-test-data/
 .pg-e2e-data/
+.pg-dev-data/
+velnora-api/storage/uploads/
 test-results/
 playwright-report/
 blob-report/

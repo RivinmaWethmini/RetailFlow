@@ -29,9 +29,6 @@ export function Reports() {
   const snap = useSnapshot();
   return (
     <div className="space-y-4">
-      <div role="note" className="rounded-2xl border border-line bg-champagne/25 px-4 py-3 text-xs text-forest">
-        <strong>Interactive business reports.</strong> Figures update live whenever you complete a POS sale, create an order or adjust inventory. Gross profit figures are estimates based on product unit costs, not audited accounting statements.
-      </div>
       <AnalyticsBoard snapshot={snap} />
     </div>
   );
@@ -158,19 +155,19 @@ export function SettingsView() {
       </Panel>
 
       <div className="space-y-4">
-        <Panel title="Hardware & secondary screens">
+        <Panel title="Customer display">
           <div className="space-y-3 p-5 text-sm">
-            <p className="text-muted">Launch the customer-facing POS display in a second window or tab. Cart totals and payment confirmation sync locally via <code className="rounded bg-sage/60 px-1.5 py-0.5 text-xs">BroadcastChannel</code>.</p>
+            <p className="text-muted">Launch the customer-facing POS display in a second window or tablet screen. Cart totals and payment confirmation stay in sync automatically.</p>
             <a href="/display" target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-charcoal/25 px-5 text-sm font-medium hover:border-emerald">
               Open customer display <ExternalLink className="size-4" aria-hidden />
             </a>
           </div>
         </Panel>
 
-        <Panel title="Demo data & PWA prototype">
+        <Panel title="Sample workspace">
           <div className="space-y-3 p-5 text-sm">
-            <p className="text-muted">All dashboard state is stored locally in <code className="rounded bg-sage/60 px-1.5 py-0.5 text-xs">localStorage</code> and IndexedDB. Resetting restores the deterministic 60-day seeded dataset.</p>
-            <Button variant="danger" onClick={() => setConfirmReset(true)}><RotateCcw className="size-4" aria-hidden /> Reset all demo data</Button>
+            <p className="text-muted">Changes you try in this interactive sample store are saved in your browser. Resetting restores the original sample collection.</p>
+            <Button variant="danger" onClick={() => setConfirmReset(true)}><RotateCcw className="size-4" aria-hidden /> Reset sample data</Button>
           </div>
         </Panel>
       </div>

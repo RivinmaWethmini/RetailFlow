@@ -43,7 +43,7 @@ const DEFS: PDef[] = [
   ["Oxford Shirt", "Shirts", "shirt", 7400, 3600, ["S", "M", "L", "XL"], ["Sky", "Ivory"], 1, "sup1"],
   ["Knit Polo", "Tees", "tee", 5200, 2500, ["S", "M", "L", "XL"], ["Navy", "Forest"], 0.9, "sup1"],
   ["Summer Slip Dress", "Dresses", "dress", 9200, 4300, ["XS", "S", "M", "L"], ["Rose", "Sky"], 1.1, "sup2"],
-  ["Denim Jacket", "Outerwear", "hoodie", 15600, 8200, ["S", "M", "L", "XL"], ["Navy"], 0, "sup2", true],
+  ["Denim Jacket", "Outerwear & Jackets", "jacket", 15600, 8200, ["S", "M", "L", "XL"], ["Navy"], 0, "sup2", true],
   ["Linen Shorts", "Trousers", "trousers", 4900, 2300, ["28", "30", "32", "34"], ["Sand", "Sky"], 1, "sup1"],
 ];
 

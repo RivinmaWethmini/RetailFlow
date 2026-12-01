@@ -26,15 +26,28 @@ export interface SupplierRecord {
   productCount: number;
 }
 
+export interface ProductImageRecord {
+  id: string;
+  variantId: string | null;
+  altText: string | null;
+  isPrimary: boolean;
+  sortOrder: number;
+  width: number;
+  height: number;
+  url: string;
+}
+
 export interface ProductVariantRecord {
   id: string;
   sku: string;
   barcode: string | null;
   name: string;
   optionValues: Record<string, string>;
-  costPrice: number;
+  costPrice?: number;
   sellingPrice: number;
   compareAtPrice: number | null;
+  promotionalPrice?: number | null;
+  wholesalePrice?: number | null;
   reorderPoint: number;
   reorderQuantity: number;
   isActive: boolean;
@@ -54,6 +67,8 @@ export interface ProductRecord {
   trackInventory: boolean;
   category: { id: string; name: string; slug: string } | null;
   supplier: { id: string; code: string; name: string } | null;
+  images: ProductImageRecord[];
+  primaryImageUrl: string | null;
   variants: ProductVariantRecord[];
   totalOnHand: number;
 }
@@ -81,14 +96,14 @@ export interface InventoryBalanceRecord {
   categoryName: string | null;
   supplier: { id: string; code: string; name: string; leadTimeDays: number } | null;
   unit: string;
-  costPrice: number;
+  costPrice?: number;
   sellingPrice: number;
   reorderPoint: number;
   reorderQuantity: number;
   onHand: number;
   reserved: number;
   available: number;
-  stockValueCost: number;
+  stockValueCost?: number;
   isLowStock: boolean;
   isOutOfStock: boolean;
   updatedAt: string;
@@ -125,7 +140,7 @@ export interface LowStockAlertRecord {
   reorderPoint: number;
   reorderQuantity: number;
   shortfall: number;
-  costPrice: number;
+  costPrice?: number;
   sellingPrice: number;
   severity: "OUT_OF_STOCK" | "LOW_STOCK";
 }
@@ -133,7 +148,7 @@ export interface LowStockAlertRecord {
 export interface ReorderRecommendationsResponse {
   count: number;
   totalSuggestedUnits: number;
-  totalEstimatedCost: number;
+  totalEstimatedCost?: number;
   items: Array<{
     variantId: string;
     sku: string;
@@ -143,8 +158,8 @@ export interface ReorderRecommendationsResponse {
     currentOnHand: number;
     reorderPoint: number;
     suggestedOrderQty: number;
-    unitCost: number;
-    estimatedCost: number;
+    unitCost?: number;
+    estimatedCost?: number;
     supplier: { id: string; code: string; name: string; leadTimeDays: number } | null;
     leadTimeDays: number | null;
   }>;
@@ -214,32 +229,69 @@ export const catalogApi = {
     name: string;
     categoryId?: string;
     supplierId?: string;
+    description?: string;
     brand?: string;
     unit?: string;
+    status?: "ACTIVE" | "DRAFT" | "ARCHIVED";
+    trackInventory?: boolean;
     variants: Array<{
       sku: string;
       barcode?: string;
       name: string;
+      optionValues?: Record<string, string>;
       costPrice: number;
       sellingPrice: number;
+      compareAtPrice?: number;
+      promotionalPrice?: number;
+      wholesalePrice?: number;
       reorderPoint?: number;
       reorderQuantity?: number;
       initialStock?: number;
     }>;
   }) => apiRequest<ProductRecord>("/products", { method: "POST", body }),
+  updateProduct: (
+    productId: string,
+    body: {
+      name?: string;
+      categoryId?: string | null;
+      supplierId?: string | null;
+      description?: string;
+      brand?: string;
+      unit?: string;
+      status?: "ACTIVE" | "DRAFT" | "ARCHIVED";
+    },
+  ) => apiRequest<ProductRecord>(`/products/${productId}`, { method: "PATCH", body }),
   addVariant: (
     productId: string,
     body: {
       sku: string;
       barcode?: string;
       name: string;
+      optionValues?: Record<string, string>;
       costPrice: number;
       sellingPrice: number;
+      promotionalPrice?: number;
+      wholesalePrice?: number;
       reorderPoint?: number;
       reorderQuantity?: number;
       initialStock?: number;
     },
   ) => apiRequest<ProductVariantRecord>(`/products/${productId}/variants`, { method: "POST", body }),
+  updateVariant: (
+    productId: string,
+    variantId: string,
+    body: {
+      sku?: string;
+      barcode?: string;
+      name?: string;
+      costPrice?: number;
+      sellingPrice?: number;
+      promotionalPrice?: number | null;
+      wholesalePrice?: number | null;
+      reorderPoint?: number;
+      reorderQuantity?: number;
+    },
+  ) => apiRequest<ProductVariantRecord>(`/products/${productId}/variants/${variantId}`, { method: "PATCH", body }),
   exportProductsCsv: () => apiDownloadText("/products/export/csv"),
   importProductsCsv: (csv: string) =>
     apiRequest<CsvImportResult>("/products/import/csv", { method: "POST", body: { csv } }),

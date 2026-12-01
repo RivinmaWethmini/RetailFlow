@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
+
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Plus, SlidersHorizontal } from "lucide-react";
@@ -19,7 +20,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogClose } from "@/components/ui/dialog";
 import { DataTable } from "@/components/ui/data-table";
 import { Counter } from "@/components/ui/motion";
-import { ProductArt } from "@/components/ui/product-art";
+import { ProductArt, PRODUCT_PHOTO_OPTIONS } from "@/components/ui/product-art";
+import { EXTENDED_CATEGORY_PRESETS } from "@/lib/labels";
 import { toast } from "@/components/ui/toast";
 import { Tabs, TabList, Tab, TabPanel } from "@/components/ui/tabs";
 import { BriefingPanel } from "@/features/intelligence/panels";
@@ -107,18 +109,18 @@ export function Products() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent title="Add product" description="Creates one variant per size in the chosen colour.">
           <form onSubmit={onSubmit} noValidate className="space-y-4">
-            <Field label="Product name" error={errors.name?.message}>{(f) => <Input {...f} {...register("name")} />}</Field>
+            <Field label="Product name" error={errors.name?.message}>{(f) => <Input {...f} placeholder="e.g. Heavyweight Fleece Hoodie" {...register("name")} />}</Field>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Category" error={errors.category?.message}>{(f) => <Input {...f} list="cats" {...register("category")} />}</Field>
-              <Field label="Illustration">{(f) => <Select {...f} {...register("art")}>{["tee", "shirt", "hoodie", "dress", "trousers", "bag", "cap", "shoe"].map((a) => <option key={a}>{a}</option>)}</Select>}</Field>
+              <Field label="Category" error={errors.category?.message}>{(f) => <Input {...f} list="cats" placeholder="Choose or type a category" {...register("category")} />}</Field>
+              <Field label="Product photo style">{(f) => <Select {...f} {...register("art")}>{PRODUCT_PHOTO_OPTIONS.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}</Select>}</Field>
               <Field label="Selling price (LKR)" error={errors.price?.message}>{(f) => <Input {...f} type="number" inputMode="decimal" {...register("price")} />}</Field>
-              <Field label="Unit cost (LKR)" error={errors.cost?.message}>{(f) => <Input {...f} type="number" inputMode="decimal" {...register("cost")} />}</Field>
-              <Field label="Sizes" hint="e.g. S, M, L" error={errors.sizes?.message}>{(f) => <Input {...f} {...register("sizes")} />}</Field>
+              <Field label="Buying price (LKR)" error={errors.cost?.message}>{(f) => <Input {...f} type="number" inputMode="decimal" {...register("cost")} />}</Field>
+              <Field label="Sizes" hint="e.g. XS, S, M, L, XL" error={errors.sizes?.message}>{(f) => <Input {...f} {...register("sizes")} />}</Field>
               <Field label="Colour">{(f) => <Select {...f} {...register("color")}>{Object.keys(COLORS).map((c) => <option key={c}>{c}</option>)}</Select>}</Field>
-              <Field label="Initial stock per variant" error={errors.stock?.message}>{(f) => <Input {...f} type="number" inputMode="numeric" {...register("stock")} />}</Field>
+              <Field label="Opening stock per variant" error={errors.stock?.message}>{(f) => <Input {...f} type="number" inputMode="numeric" {...register("stock")} />}</Field>
             </div>
-            <datalist id="cats">{Array.from(new Set(products.map((p) => p.category))).map((c) => <option key={c} value={c} />)}</datalist>
-            <div className="flex justify-end gap-2"><DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose><Button type="submit">Add product</Button></div>
+            <datalist id="cats">{Array.from(new Set([...EXTENDED_CATEGORY_PRESETS, ...products.map((p) => p.category)])).map((c) => <option key={c} value={c} />)}</datalist>
+            <div className="flex justify-end gap-2"><DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose><Button type="submit">Save product</Button></div>
           </form>
         </DialogContent>
       </Dialog>

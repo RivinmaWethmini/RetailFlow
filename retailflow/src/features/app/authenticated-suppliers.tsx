@@ -95,13 +95,13 @@ export function AuthenticatedSuppliersView() {
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label="Active suppliers" value={suppliers.length} sub="Live PostgreSQL directory" />
+        <Kpi label="Active suppliers" value={suppliers.length} sub="Saved vendors & mills" />
         <Kpi
           label="Linked products"
           value={suppliers.reduce((s, x) => s + x.productCount, 0)}
           sub="Assigned to active vendors"
         />
-        <Kpi label="Avg lead time" value={`${avgLeadTime} days`} sub="Used in reorder planning" />
+        <Kpi label="Avg lead time" value={`${avgLeadTime} days`} sub="Used for restock planning" />
         <Kpi
           label="Access level"
           value={canManage ? "Manage" : "View only"}
@@ -139,7 +139,7 @@ export function AuthenticatedSuppliersView() {
         }
       >
         {loading ? (
-          <div className="p-8 text-center text-sm text-muted">Loading suppliers from PostgreSQL...</div>
+          <div className="p-8 text-center text-sm text-muted">Loading suppliers...</div>
         ) : suppliers.length === 0 ? (
           <div className="flex flex-col items-center gap-3 px-6 py-14 text-center">
             <span className="grid size-11 place-items-center rounded-full bg-sage text-forest">

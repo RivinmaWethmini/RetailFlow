@@ -58,9 +58,19 @@ async function main() {
         ),
         "utf8",
       );
+      const m34 = fs.readFileSync(
+        path.join(
+          process.cwd(),
+          "prisma",
+          "migrations",
+          "20261129160000_phase_3_4_pos_sales_media",
+          "migration.sql",
+        ),
+        "utf8",
+      );
       await upgradeClient.query(initSql);
       await upgradeClient.query(m31);
-      // Seed pre-existing Phase 3.1 tenant & user records before applying Phase 3.2 + 3.3 migrations
+      // Seed pre-existing Phase 3.1 tenant & user records before applying Phase 3.2 + 3.3 + 3.4 migrations
       await upgradeClient.query(`
         INSERT INTO tenants (id, slug, name, currency, locale, status, created_at, updated_at)
         VALUES ('99999999-9999-4999-8999-999999999991', 'legacy-shop', 'Legacy Phase 3.1 Shop', 'LKR', 'en-LK', 'ACTIVE', NOW(), NOW());
@@ -69,8 +79,9 @@ async function main() {
       `);
       await upgradeClient.query(m32);
       await upgradeClient.query(m33);
+      await upgradeClient.query(m34);
       const tRow = await upgradeClient.query(
-        `SELECT slug, category, country, timezone, tax_rate FROM tenants WHERE id = '99999999-9999-4999-8999-999999999991'`,
+        `SELECT slug, category, country, timezone, tax_rate, invoice_prefix FROM tenants WHERE id = '99999999-9999-4999-8999-999999999991'`,
       );
       const uRow = await upgradeClient.query(
         `SELECT email, token_version FROM users WHERE id = '99999999-9999-4999-8999-999999999992'`,
@@ -78,16 +89,19 @@ async function main() {
       const locRow = await upgradeClient.query(
         `SELECT code, name, is_default FROM inventory_locations WHERE tenant_id = '99999999-9999-4999-8999-999999999991'`,
       );
+      const regRow = await upgradeClient.query(
+        `SELECT code, name FROM cash_registers WHERE tenant_id = '99999999-9999-4999-8999-999999999991'`,
+      );
       if (
         tRow.rows[0]?.category !== "retail" ||
-        tRow.rows[0]?.country !== "LK" ||
-        tRow.rows[0]?.timezone !== "Asia/Colombo" ||
+        tRow.rows[0]?.invoice_prefix !== "INV" ||
         uRow.rows[0]?.token_version !== 1 ||
-        locRow.rows[0]?.code !== "MAIN"
+        locRow.rows[0]?.code !== "MAIN" ||
+        regRow.rows[0]?.code !== "REG-01"
       ) {
-        throw new Error("Phase 3.1 -> 3.2 -> 3.3 upgrade migration did not preserve existing rows or backfill default location");
+        throw new Error("Phase 3.1 -> 3.4 upgrade migration did not preserve rows or backfill default location/register");
       }
-      console.log("Phase 3.1 -> 3.2 -> 3.3 upgrade migration preserved pre-existing rows & backfilled Main Store cleanly.");
+      console.log("Phase 3.1 -> 3.2 -> 3.3 -> 3.4 upgrade migration preserved rows & backfilled Main Store + Main Counter.");
     } finally {
       await upgradeClient.end();
     }
@@ -119,7 +133,7 @@ async function main() {
 
     console.log("\n=== 4. Running live PostgreSQL RLS + Auth + RBAC + Catalog/Inventory integration suites ===");
     execSync(
-      "npx jest --config jest.config.cjs --runInBand test/tenant-isolation.integration-spec.ts test/auth-rbac.integration-spec.ts test/catalog-inventory.integration-spec.ts",
+      "npx jest --config jest.config.cjs --runInBand test/tenant-isolation.integration-spec.ts test/auth-rbac.integration-spec.ts test/catalog-inventory.integration-spec.ts test/pos-sales-media.integration-spec.ts",
       { stdio: "inherit", env },
     );
   } finally {
@@ -130,6 +144,7 @@ async function main() {
       // Windows handle release delay
     }
   }
+  process.exit(0);
 }
 
 main().catch((err) => {

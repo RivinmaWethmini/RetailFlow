@@ -251,7 +251,7 @@ export class AuthService {
           },
         });
 
-        await tx.inventoryLocation.create({
+        const defaultLocation = await tx.inventoryLocation.create({
           data: {
             id: randomUUID(),
             tenantId: tenant.id,
@@ -259,6 +259,17 @@ export class AuthService {
             name: "Main Store",
             type: "STORE",
             isDefault: true,
+            isActive: true,
+          },
+        });
+
+        await tx.cashRegister.create({
+          data: {
+            id: randomUUID(),
+            tenantId: tenant.id,
+            locationId: defaultLocation.id,
+            code: "REG-01",
+            name: "Main Counter",
             isActive: true,
           },
         });

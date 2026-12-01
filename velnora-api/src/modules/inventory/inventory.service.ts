@@ -120,6 +120,7 @@ export class InventoryService {
 
   /* ---------------------------------------------------------------- Balances */
   async listBalances(auth: AuthContext, query: ListBalancesQueryDto) {
+    const canSeeCost = auth.permissions.includes("reports.profit");
     return this.tenantDb.runInTenantTransaction(auth.tenantId, async (tx) => {
       const search = query.search?.trim();
       const balances = await tx.inventoryBalance.findMany({
@@ -186,14 +187,14 @@ export class InventoryService {
           categoryName: b.variant.product.category?.name ?? null,
           supplier: b.variant.product.supplier,
           unit: b.variant.product.unit,
-          costPrice: Number(b.variant.costPrice),
+          ...(canSeeCost ? { costPrice: Number(b.variant.costPrice) } : {}),
           sellingPrice: Number(b.variant.sellingPrice),
           reorderPoint: b.variant.reorderPoint,
           reorderQuantity: b.variant.reorderQuantity,
           onHand: b.onHand,
           reserved: b.reserved,
           available,
-          stockValueCost: Number(b.variant.costPrice) * b.onHand,
+          ...(canSeeCost ? { stockValueCost: Number(b.variant.costPrice) * b.onHand } : {}),
           isLowStock,
           isOutOfStock,
           updatedAt: b.updatedAt,
@@ -206,6 +207,7 @@ export class InventoryService {
 
   /* --------------------------------------------------- Immutable Stock Ledger */
   async listMovements(auth: AuthContext, query: ListMovementsQueryDto) {
+    const canSeeCost = auth.permissions.includes("reports.profit");
     return this.tenantDb.runInTenantTransaction(auth.tenantId, async (tx) => {
       const movements = await tx.stockMovement.findMany({
         where: {
@@ -229,7 +231,7 @@ export class InventoryService {
         movementType: m.movementType,
         quantityDelta: m.quantityDelta,
         balanceAfter: m.balanceAfter,
-        unitCost: m.unitCost !== null ? Number(m.unitCost) : null,
+        ...(canSeeCost ? { unitCost: m.unitCost !== null ? Number(m.unitCost) : null } : {}),
         referenceType: m.referenceType,
         referenceId: m.referenceId,
         reason: m.reason,
@@ -474,6 +476,7 @@ export class InventoryService {
 
   /* ------------------------------------- Low-Stock Alerts & Reorder Engine */
   async getLowStockAlerts(auth: AuthContext) {
+    const canSeeCost = auth.permissions.includes("reports.profit");
     return this.tenantDb.runInTenantTransaction(auth.tenantId, async (tx) => {
       const tenant = await tx.tenant.findUnique({
         where: { id: auth.tenantId },
@@ -521,7 +524,7 @@ export class InventoryService {
             reorderPoint: threshold,
             reorderQuantity: v.reorderQuantity,
             shortfall: Math.max(threshold - totalOnHand, 0),
-            costPrice: Number(v.costPrice),
+            ...(canSeeCost ? { costPrice: Number(v.costPrice) } : {}),
             sellingPrice: Number(v.sellingPrice),
             severity: totalOnHand === 0 ? ("OUT_OF_STOCK" as const) : ("LOW_STOCK" as const),
             locations: v.inventoryBalances.map((b) => ({
@@ -540,11 +543,13 @@ export class InventoryService {
   }
 
   async getReorderRecommendations(auth: AuthContext) {
+    const canSeeCost = auth.permissions.includes("reports.profit");
     const alerts = await this.getLowStockAlerts(auth);
     const recommendations = alerts.map((a) => {
       const targetMin = Math.max(a.reorderPoint * 2 - a.totalOnHand, a.shortfall);
       const suggestedOrderQty = Math.max(a.reorderQuantity, targetMin, 1);
-      const estimatedCost = Number((suggestedOrderQty * a.costPrice).toFixed(2));
+      const unitCost = canSeeCost && a.costPrice !== undefined ? a.costPrice : undefined;
+      const estimatedCost = unitCost !== undefined ? Number((suggestedOrderQty * unitCost).toFixed(2)) : undefined;
       return {
         variantId: a.variantId,
         sku: a.sku,
@@ -554,8 +559,7 @@ export class InventoryService {
         currentOnHand: a.totalOnHand,
         reorderPoint: a.reorderPoint,
         suggestedOrderQty,
-        unitCost: a.costPrice,
-        estimatedCost,
+        ...(unitCost !== undefined ? { unitCost, estimatedCost } : {}),
         supplier: a.supplier,
         leadTimeDays: a.supplier?.leadTimeDays ?? null,
       };
@@ -564,7 +568,13 @@ export class InventoryService {
     return {
       count: recommendations.length,
       totalSuggestedUnits: recommendations.reduce((s, r) => s + r.suggestedOrderQty, 0),
-      totalEstimatedCost: Number(recommendations.reduce((s, r) => s + r.estimatedCost, 0).toFixed(2)),
+      ...(canSeeCost
+        ? {
+            totalEstimatedCost: Number(
+              recommendations.reduce((s, r) => s + (r.estimatedCost ?? 0), 0).toFixed(2),
+            ),
+          }
+        : {}),
       items: recommendations,
     };
   }
@@ -636,8 +646,8 @@ export class InventoryService {
       b.reserved,
       b.available,
       b.reorderPoint,
-      b.costPrice.toFixed(2),
-      b.stockValueCost.toFixed(2),
+      b.costPrice !== undefined ? b.costPrice.toFixed(2) : "",
+      b.stockValueCost !== undefined ? b.stockValueCost.toFixed(2) : "",
       b.isOutOfStock ? "OUT_OF_STOCK" : b.isLowStock ? "LOW_STOCK" : "HEALTHY",
     ]);
     return serializeCsv(headers, rows);

@@ -4,9 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  BarChart3,
-  Bell,
-  Boxes,
   Building2,
   ChevronsLeft,
   ChevronsRight,
@@ -21,11 +18,7 @@ import {
   Settings,
   ShieldCheck,
   ShoppingCart,
-  Sparkles,
   Store,
-  Truck,
-  Users,
-  Wallet,
   Warehouse,
 } from "lucide-react";
 import { Mark, Wordmark } from "@/components/ui/wordmark";
@@ -39,22 +32,25 @@ import { useUi } from "./hooks";
 
 export const AUTH_NAV = [
   { href: "/app", label: "Overview", icon: LayoutDashboard },
-  { href: "/app/pos", label: "POS", icon: ShoppingCart },
+  { href: "/app/pos", label: "Point of sale", icon: ShoppingCart },
   { href: "/app/products", label: "Products", icon: Package },
   { href: "/app/inventory", label: "Inventory", icon: Warehouse },
-  { href: "/app/customers", label: "Customers", icon: Users },
   { href: "/app/orders", label: "Orders", icon: ClipboardList },
-  { href: "/app/suppliers", label: "Suppliers", icon: Store },
-  { href: "/app/purchases", label: "Purchases", icon: Boxes },
   { href: "/app/invoices", label: "Invoices", icon: FileText },
   { href: "/app/payments", label: "Payments", icon: CreditCard },
-  { href: "/app/expenses", label: "Expenses", icon: Wallet },
-  { href: "/app/delivery", label: "Delivery", icon: Truck },
-  { href: "/app/reports", label: "Reports", icon: BarChart3 },
-  { href: "/app/ai", label: "Velnora Intelligence", icon: Sparkles },
-  { href: "/app/notifications", label: "Notifications", icon: Bell },
+  { href: "/app/suppliers", label: "Suppliers", icon: Store },
   { href: "/app/settings", label: "Settings", icon: Settings },
 ] as const;
+
+const EXTRA_ROUTES: Record<string, string> = {
+  "/app/customers": "Customers",
+  "/app/purchases": "Purchases",
+  "/app/expenses": "Expenses",
+  "/app/delivery": "Delivery",
+  "/app/reports": "Reports",
+  "/app/ai": "Velnora Intelligence",
+  "/app/notifications": "Notifications",
+};
 
 const BOTTOM = ["/app", "/app/pos", "/app/orders", "/app/settings"];
 
@@ -281,9 +277,11 @@ export function AuthAppShell({ children }: { children: React.ReactNode }) {
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-xs font-medium text-emerald">{session.activeTenant.name} · {session.activeTenant.currency}</p>
-              <h1 className="font-display text-3xl tracking-tight md:text-4xl">{current?.label ?? "Workspace"}</h1>
+              <h1 className="font-display text-3xl tracking-tight md:text-4xl">
+                {current?.label ?? EXTRA_ROUTES[path] ?? "Workspace"}
+              </h1>
             </div>
-            <p className="text-xs text-muted">Authenticated business workspace · RLS isolated</p>
+            <p className="text-xs text-muted">{session.activeTenant.timezone}</p>
           </div>
           {children}
         </main>

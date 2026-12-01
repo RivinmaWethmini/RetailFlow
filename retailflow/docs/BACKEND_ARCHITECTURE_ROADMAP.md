@@ -205,15 +205,47 @@ See [AUTHENTICATION_AND_SECURITY.md](./AUTHENTICATION_AND_SECURITY.md) for the c
 | **Secret / Stack Trace Exposure** (Info Disclosure) | Leaking DB passwords, env vars, or stack traces | Global `AllExceptionsFilter` + strict env validation (rejects `COOKIE_SECURE=false` in prod) | **Implemented & Tested (Phase 3.1–3.2)** |
 | **Brute Force / API Abuse** (Denial of Service) | Credential stuffing or endpoint flooding | `@nestjs/throttler` global + auth-route rate limits + Helmet + strict CORS allowlist | **Implemented & Tested (Phase 3.1–3.2)** |
 | **Credential / Refresh Token Theft & CSRF** (Spoofing) | Weak hashes, XSS-stolen tokens, CSRF refresh/logout | Argon2id + dummy timing equalize, in-memory 15m JWT, HttpOnly SHA-256 rotating refresh cookies + `FOR UPDATE NOWAIT` + replay family revocation + Origin & double-submit CSRF | **Implemented & Tested (Phase 3.2)** |
-| **Privilege Escalation & Audit Tampering** (Elevation / Repudiation) | Cashier reading profit or attacker deleting audit logs | Global deny-by-default `JwtAuthGuard` + `PermissionsGuard` (22 permissions), last-owner & escalation guards, `REVOKE UPDATE/DELETE/TRUNCATE ON audit_logs` from `velnora_app` | **Implemented & Tested (Phase 3.2)** |
+| **Privilege Escalation & Audit Tampering** (Elevation / Repudiation) | Cashier reading profit or attacker deleting audit logs | Global deny-by-default `JwtAuthGuard` + `PermissionsGuard` (22 permissions), last-owner & escalation guards, `REVOKE UPDATE/DELETE/TRUNCATE ON audit_logs` from `velnora_app`, backend stripping of `costPrice`/`unitCost`/`estimatedGrossProfit` for non-`reports.profit` roles | **Implemented & Tested (Phase 3.2–3.4)** |
+| **Malicious File Upload & Media Leakage** (Tampering / Info Disclosure) | Polyglot/SVG uploads, EXIF GPS leak, decompression bombs, cross-tenant photo URLs | Magic-byte validation (`JPEG/PNG/WebP`), binary dimension guard (`<= 6000×6000 / 25MP`), pure-Buffer EXIF/COM/tEXt stripping, tenant-scoped UUID local paths, JWT-authorized streaming with `Vary: Authorization`, tenant-keyed byte+epoch LRU client cache | **Implemented & Tested (Phase 3.4)** |
+| **Overselling, Replay & Ledger Tampering** (Tampering / Repudiation) | Concurrent last-unit checkout race, duplicate retry deduction, forged public receipt PII | Sorted `SELECT ... FOR UPDATE` inventory locks, SHA-256 payload-hashed idempotency table, exact integer minor-unit math, Smart Discount Guard, `REVOKE DELETE/UPDATE/TRUNCATE` on financial ledgers, `SECURITY DEFINER` PII-free QR receipt lookup | **Implemented & Tested (Phase 3.4)** |
 | **Unrestricted AI / SQL Injection** (Tampering / Info Disclosure) | LLM generating arbitrary SQL across tenants | Velnora Intelligence tools call only verified read-only tenant-scoped analytics services; never raw SQL | **Planned (Phase 4)** |
 
 ---
 
-## 7. API Implementation Roadmap
+## 7. Phase 3.3 & 3.4 Retail Commerce Entity-Relationship Overview
+
+```mermaid
+erDiagram
+  TENANT ||--o{ PRODUCT_CATEGORY : owns
+  TENANT ||--o{ SUPPLIER : owns
+  TENANT ||--o{ PRODUCT : owns
+  PRODUCT ||--o{ PRODUCT_VARIANT : defines
+  PRODUCT ||--o{ PRODUCT_IMAGE : displays
+  TENANT ||--o{ INVENTORY_LOCATION : operates
+  PRODUCT_VARIANT ||--o{ INVENTORY_BALANCE : tracks
+  INVENTORY_LOCATION ||--o{ INVENTORY_BALANCE : holds
+  PRODUCT_VARIANT ||--o{ STOCK_MOVEMENT : appends
+  INVENTORY_LOCATION ||--o{ CASH_REGISTER : hosts
+  CASH_REGISTER ||--o{ CASHIER_SHIFT : opens
+  CASHIER_SHIFT ||--o{ CASH_MOVEMENT : records
+  TENANT ||--o{ SALES_ORDER : issues
+  SALES_ORDER ||--o{ SALES_ORDER_ITEM : contains
+  SALES_ORDER ||--o{ PAYMENT : settles
+  SALES_ORDER ||--o{ RECEIPT_TOKEN : verifies
+  SALES_ORDER ||--o{ SALES_RETURN : reverses
+  SALES_RETURN ||--o{ SALES_RETURN_ITEM : details
+  SALES_RETURN ||--o{ REFUND : disburses
+  TENANT ||--o{ CHECKOUT_IDEMPOTENCY_RECORD : deduplicates
+  TENANT ||--o{ SUSPENDED_CART : parks
+```
+
+---
+
+## 8. API Implementation Roadmap
 
 - **Phase 3.1 (Completed)**: NestJS modular monolith scaffold, strict TypeScript, env validation, Helmet/CORS/rate-limiting, global validation & error envelope, structured logging with request IDs, Swagger docs (`/api/docs`), PostgreSQL 16 + Prisma schema, `FORCE RLS` + `velnora_app` non-bypass role, deterministic 2-tenant seed, automated unit + live PostgreSQL RLS isolation tests.
-- **Phase 3.2 (Completed in this milestone)**: Argon2id authentication, atomic business + Owner registration, 15-minute in-memory JWT access tokens, rotating HttpOnly SHA-256 refresh cookies with `FOR UPDATE NOWAIT` concurrency handling & replay family revocation, double-submit CSRF + Origin checks, immediate revocation via `token_version` & `session.revoked_at`, 4-role/22-permission global RBAC with last-owner & privilege-escalation protection, append-only `audit_logs`, multi-tenant switcher, and Authenticated Business Mode (`/app/*`) separated from Public Demo Mode (`/demo/app/*`).
-- **Phase 3.3 (Next)**: Products, Variants, Inventory ledger, POS checkout & idempotent offline sync, Orders, Customers.
-- **Phase 3.4**: Suppliers, Purchases, Invoices, Payments, Expenses/Finance, Delivery & COD reconciliation, Notifications.
-- **Phase 4**: Velnora Intelligence read-only analytics tools, forecasting model evaluation against the moving-average baseline, email verification / password reset / MFA / employee invitation providers, CI/CD, backups & restore drills.
+- **Phase 3.2 (Completed)**: Argon2id authentication, atomic business + Owner registration, 15-minute in-memory JWT access tokens, rotating HttpOnly SHA-256 refresh cookies with `FOR UPDATE NOWAIT` concurrency handling & replay family revocation, double-submit CSRF + Origin checks, immediate revocation via `token_version` & `session.revoked_at`, 4-role/22-permission global RBAC, append-only `audit_logs`, multi-tenant switcher, and Authenticated Business Mode (`/app/*`).
+- **Phase 3.3 (Completed)**: Product categories, multi-variant catalog, SKU/barcode lookup, formula-safe CSV import/export, supplier directory, multi-location inventory balances, `FOR UPDATE` row-locked adjustments & atomic supplier stock receipts, append-only `stock_movements` ledger, low-stock alerts, and reorder recommendations.
+- **Phase 3.4 (Completed in this milestone)**: Commercial UI refinement & zero-underscore display labels, studio product photography & secure multi-photo upload pipeline (magic-byte check, decompression-bomb guard, EXIF stripping, tenant-keyed byte+epoch LRU cache), flexible size/colour variant matrix, production POS with atomic checkout engine (exact minor-unit math, concurrency-safe `FOR UPDATE` locking, SHA-256 idempotency, Smart Discount Guard, split payments, cashier shifts, held carts, Customer Display sync), numbered invoices, thermal/A4 printing, PII-free `SECURITY DEFINER` QR digital receipts, partial/full returns with compensating restock, live timezone-aware business dashboard, locally hosted SIL OFL fonts, and local load benchmarking.
+- **Phase 3.5 (Next)**: Customer CRM profiles & purchase history, Purchase Orders (draft → approved → received), Operating Expenses & monthly P&L ledger, Delivery tracking & Smart COD Reconciliation, and Notification Center.
+- **Phase 4 (Planned)**: Velnora Intelligence read-only analytics tools, demand forecasting model evaluation, email verification / password reset / MFA / team invitations, CI/CD, backups & restore drills.

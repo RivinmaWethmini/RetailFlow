@@ -3,7 +3,7 @@
 > **Clarity in every business decision.**  
 > *Every sale, every customer, every decision — connected.*
 
-Velnora is a premium intelligent business management platform combining an editorial, mobile-first Next.js web/PWA storefront & connected operations suite (**Phases 1–2 + 3.0 Rebrand**) with a secure multi-tenant NestJS + PostgreSQL 16 Row-Level Security (RLS) backend (**Phase 3.1 Foundation + Phase 3.2 Authentication, Tenant Registration, RBAC & Secure Frontend Integration**).
+Velnora is a premium intelligent business management platform combining an editorial, mobile-first Next.js web/PWA storefront & connected retail operations suite (**Phases 1–2 + 3.0 Rebrand**) with a secure multi-tenant NestJS 11 + PostgreSQL Row-Level Security (RLS) backend (**Phases 3.1–3.4**: Foundation, Auth & RBAC, Product Catalog/Inventory/Suppliers, Product Photography, Production POS, Orders, Invoices, Payments, Returns & Live Business Dashboard).
 
 ---
 
@@ -37,7 +37,7 @@ Retail Project/
 
 - **Frontend (`retailflow/`)**: Next.js 15 (App Router), React 19, TypeScript strict mode, Tailwind CSS v4, Motion, Recharts, Zustand (Demo Sandbox only), React Hook Form + Zod, Radix UI primitives, Lucide React, QRCode, Vitest + React Testing Library, Playwright.
 - **Backend (`velnora-api/`)**: NestJS 11 (modular monolith), Node.js 20+, TypeScript strict mode, Prisma ORM 6.12, PostgreSQL 16 (`FORCE ROW LEVEL SECURITY`, composite tenant-scoped FKs, append-only `audit_logs`), `@node-rs/argon2` (Argon2id), HS256 JWT + SHA-256 opaque rotating refresh cookies, double-submit CSRF, Helmet, `@nestjs/throttler`, Swagger/OpenAPI, Jest + Supertest.
-- **Typography & Palette**: `Fraunces` (editorial display serif), `Inter` (UI + tabular numbers), `Noto Sans Sinhala` (Sinhala support); Deep Forest `#143D32`, Emerald `#287D61`, Warm Ivory `#F8F7F2`, Soft Sage `#DCE9DF`, Charcoal `#172620`, Champagne `#D4BB91`, White `#FFFFFF`.
+- **Typography & Palette**: Locally hosted SIL OFL variable fonts (`Fraunces`, `Inter`, `Noto Sans Sinhala` via `next/font/local` for 100% offline-resilient builds); Deep Forest `#143D32`, Emerald `#287D61`, Warm Ivory `#F8F7F2`, Soft Sage `#DCE9DF`, Charcoal `#172620`, Champagne `#D4BB91`, White `#FFFFFF`.
 
 ---
 
@@ -141,9 +141,13 @@ npx tsx scripts/run-fullstack-e2e.ts  # Boots embedded PostgreSQL + velnora-api 
 
 ---
 
-## Architecture & Security Documentation
+## Architecture, Guides & Security Documentation
 
-- [Authentication, Multi-Tenant Isolation & Security Spec (Phase 3.2)](./retailflow/docs/AUTHENTICATION_AND_SECURITY.md)
+- [Phase 3.4 Technical Architecture & Engineering Guide](./retailflow/docs/PHASE_3_4_TECHNICAL_GUIDE.md)
+- [LinkedIn Showcase & Demo Recording Guide](./retailflow/docs/LINKEDIN_DEMO_RECORDING_GUIDE.md)
+- [Performance & Load Benchmark Report](./retailflow/docs/PERFORMANCE_BENCHMARK.md)
+- [Product Photography & Font Licensing Attribution](./retailflow/docs/IMAGE_LICENSING_AND_ATTRIBUTION.md)
+- [Authentication, Multi-Tenant Isolation & Security Spec](./retailflow/docs/AUTHENTICATION_AND_SECURITY.md)
 - [Backend Architecture, ER Diagram & Roadmap](./retailflow/docs/BACKEND_ARCHITECTURE_ROADMAP.md)
 - [Design Reference & Implementation Plan](./retailflow/docs/DESIGN_REFERENCE_AND_PLAN.md)
 
@@ -151,7 +155,6 @@ npx tsx scripts/run-fullstack-e2e.ts  # Boots embedded PostgreSQL + velnora-api 
 
 ## Current Status & Roadmap
 
-- **Completed (Phases 1–2, 3.0, 3.1, 3.2)**: Full Velnora brand & responsive web/PWA marketing site, isolated Public Demo Sandbox (`/demo/app/*`), NestJS + PostgreSQL 16 RLS foundation, real Argon2id authentication, atomic business registration, rotating HttpOnly refresh tokens with concurrency & replay protection, CSRF protection, global deny-by-default RBAC (4 roles / 22 permissions), append-only `audit_logs`, multi-tenant switching, and Authenticated Business Mode (`/app/*`) with live profile, password, business settings, role management, session revocation, and audit log viewer.
-- **Planned (Phase 3.3)**: Real backend APIs for Products, Variants, Inventory Stock Ledger, POS Checkout & Offline Idempotent Sync, Orders, and Customers.
-- **Planned (Phase 3.4)**: Suppliers, Purchases, Invoices, Payments, Expenses/Finance, Delivery & COD Reconciliation, Notifications.
-- **Planned (Phase 4)**: Live Velnora Intelligence read-only analytics tools, forecasting evaluation, email/MFA/invitation providers, CI/CD, and cloud deployment.
+- **Completed (Phases 1–2, 3.0–3.4)**: Complete Velnora rebranding & responsive PWA storefront, isolated Public Demo Sandbox (`/demo/app/*`), NestJS + PostgreSQL RLS foundation, Argon2id auth, rotating HttpOnly refresh cookies, CSRF protection, deny-by-default RBAC (4 roles / 22 permissions), Product Catalog & Flexible Variant Matrix, Multi-photo Product Media Pipeline (magic-byte check, decompression-bomb protection, EXIF stripping, private tenant-scoped storage + byte-bounded client LRU cache), Suppliers & Multi-Location Inventory Ledger, Production POS with Atomic Checkout (`FOR UPDATE` row locking, SHA-256 idempotency, Smart Discount Guard, split payments, cashier shifts, held carts, live Customer Display), Numbered Invoices, Thermal & A4 Printing, PII-Free Public QR Digital Receipts (`/receipt/live/[token]`), Partial & Full Returns/Refunds, and Live Business Dashboard (`/app`).
+- **Planned (Phase 3.5)**: Customer CRM profiles, Purchase Orders, Expenses & operating P&L, Delivery & Smart COD Reconciliation, and Notification center.
+- **Planned (Phase 4)**: Velnora Intelligence read-only analytics tools, demand forecasting, email/MFA/invitation providers, CI/CD, and cloud deployment.

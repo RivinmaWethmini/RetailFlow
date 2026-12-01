@@ -14,7 +14,7 @@ export function Footer() {
         <div className="grid gap-12 md:grid-cols-[1.4fr_2fr]">
           <div>
             <Wordmark tone="ivory" />
-            <p className="display-md mt-6 max-w-sm !text-ivory/90">Every sale, every customer, every decision — connected.</p>
+            <p className="display-md mt-6 max-w-sm !text-ivory/90">Clarity in every business decision.</p>
           </div>
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
             {COLS.map((c) => (
@@ -26,8 +26,8 @@ export function Footer() {
           </div>
         </div>
         <div className="mt-16 flex flex-col gap-3 border-t border-ivory/15 pt-6 text-xs text-ivory/55 md:flex-row md:justify-between">
-          <p>© 2026 Velnora — product prototype. All data shown is fictional and illustrative.</p>
-          <p>Pricing is proposed and not final. No integrations with Meta, WhatsApp or couriers are active.</p>
+          <p>© 2026 Velnora · Intelligent Business Suite.</p>
+          <p>Sample store items in interactive previews are illustrative.</p>
         </div>
       </div>
     </footer>

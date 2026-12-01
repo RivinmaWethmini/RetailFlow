@@ -163,6 +163,7 @@ export class ProductsService {
 
   /* --------------------------------------------------------- Products & SKUs */
   async listProducts(auth: AuthContext, query: ListProductsQueryDto) {
+    const canSeeCost = auth.permissions.includes("reports.profit");
     return this.tenantDb.runInTenantTransaction(auth.tenantId, async (tx) => {
       const search = query.search?.trim();
       const products = await tx.product.findMany({
@@ -194,6 +195,18 @@ export class ProductsService {
         include: {
           category: { select: { id: true, name: true, slug: true } },
           supplier: { select: { id: true, code: true, name: true } },
+          images: {
+            orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }],
+            select: {
+              id: true,
+              variantId: true,
+              altText: true,
+              isPrimary: true,
+              sortOrder: true,
+              width: true,
+              height: true,
+            },
+          },
           variants: {
             where: { isActive: true },
             include: {
@@ -209,6 +222,10 @@ export class ProductsService {
       });
 
       return products.map((p) => {
+        const images = p.images.map((img) => ({
+          ...img,
+          url: `/api/v1/media/products/${img.id}`,
+        }));
         const variants = p.variants.map((v) => {
           const onHand = v.inventoryBalances.reduce((sum, b) => sum + b.onHand, 0);
           const reserved = v.inventoryBalances.reduce((sum, b) => sum + b.reserved, 0);
@@ -218,9 +235,11 @@ export class ProductsService {
             barcode: v.barcode,
             name: v.name,
             optionValues: v.optionValues,
-            costPrice: Number(v.costPrice),
+            ...(canSeeCost ? { costPrice: Number(v.costPrice) } : {}),
             sellingPrice: Number(v.sellingPrice),
             compareAtPrice: v.compareAtPrice !== null ? Number(v.compareAtPrice) : null,
+            promotionalPrice: v.promotionalPrice !== null ? Number(v.promotionalPrice) : null,
+            wholesalePrice: v.wholesalePrice !== null ? Number(v.wholesalePrice) : null,
             reorderPoint: v.reorderPoint,
             reorderQuantity: v.reorderQuantity,
             isActive: v.isActive,
@@ -241,6 +260,8 @@ export class ProductsService {
           trackInventory: p.trackInventory,
           category: p.category,
           supplier: p.supplier,
+          images,
+          primaryImageUrl: images[0]?.url ?? null,
           variants,
           totalOnHand: variants.reduce((sum, v) => sum + v.totalOnHand, 0),
           createdAt: p.createdAt,
@@ -251,12 +272,25 @@ export class ProductsService {
   }
 
   async getProduct(auth: AuthContext, id: string) {
+    const canSeeCost = auth.permissions.includes("reports.profit");
     return this.tenantDb.runInTenantTransaction(auth.tenantId, async (tx) => {
       const p = await tx.product.findFirst({
         where: { id, tenantId: auth.tenantId },
         include: {
           category: { select: { id: true, name: true, slug: true } },
           supplier: { select: { id: true, code: true, name: true } },
+          images: {
+            orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }],
+            select: {
+              id: true,
+              variantId: true,
+              altText: true,
+              isPrimary: true,
+              sortOrder: true,
+              width: true,
+              height: true,
+            },
+          },
           variants: {
             include: {
               inventoryBalances: {
@@ -268,15 +302,26 @@ export class ProductsService {
         },
       });
       if (!p) throw new NotFoundException("Product not found");
+      const images = p.images.map((img) => ({
+        ...img,
+        url: `/api/v1/media/products/${img.id}`,
+      }));
       return {
         ...p,
+        images,
+        primaryImageUrl: images[0]?.url ?? null,
         taxRateOverride: p.taxRateOverride !== null ? Number(p.taxRateOverride) : null,
-        variants: p.variants.map((v) => ({
-          ...v,
-          costPrice: Number(v.costPrice),
-          sellingPrice: Number(v.sellingPrice),
-          compareAtPrice: v.compareAtPrice !== null ? Number(v.compareAtPrice) : null,
-        })),
+        variants: p.variants.map((v) => {
+          const { costPrice: rawCost, ...rest } = v;
+          return {
+            ...rest,
+            ...(canSeeCost ? { costPrice: Number(rawCost) } : {}),
+            sellingPrice: Number(v.sellingPrice),
+            compareAtPrice: v.compareAtPrice !== null ? Number(v.compareAtPrice) : null,
+            promotionalPrice: v.promotionalPrice !== null ? Number(v.promotionalPrice) : null,
+            wholesalePrice: v.wholesalePrice !== null ? Number(v.wholesalePrice) : null,
+          };
+        }),
       };
     });
   }
@@ -284,6 +329,7 @@ export class ProductsService {
   async lookupByCode(auth: AuthContext, code: string) {
     const trimmed = code.trim();
     if (!trimmed) throw new BadRequestException("Lookup code is required");
+    const canSeeCost = auth.permissions.includes("reports.profit");
 
     return this.tenantDb.runInTenantTransaction(auth.tenantId, async (tx) => {
       const variant = await tx.productVariant.findFirst({
@@ -301,14 +347,14 @@ export class ProductsService {
           },
         },
       });
-      if (!variant) throw new NotFoundException(`No SKU or barcode matching "${trimmed}"`);
+      if (!variant) throw new NotFoundException(`No product found for "${trimmed}"`);
 
       return {
         id: variant.id,
         sku: variant.sku,
         barcode: variant.barcode,
         name: variant.name,
-        costPrice: Number(variant.costPrice),
+        ...(canSeeCost ? { costPrice: Number(variant.costPrice) } : {}),
         sellingPrice: Number(variant.sellingPrice),
         reorderPoint: variant.reorderPoint,
         product: variant.product,
@@ -381,6 +427,8 @@ export class ProductsService {
               costPrice: v.costPrice,
               sellingPrice: v.sellingPrice,
               compareAtPrice: v.compareAtPrice ?? null,
+              promotionalPrice: v.promotionalPrice ?? null,
+              wholesalePrice: v.wholesalePrice ?? null,
               reorderPoint: v.reorderPoint ?? 5,
               reorderQuantity: v.reorderQuantity ?? 20,
             },
@@ -549,6 +597,8 @@ export class ProductsService {
             costPrice: dto.costPrice,
             sellingPrice: dto.sellingPrice,
             compareAtPrice: dto.compareAtPrice ?? null,
+            promotionalPrice: dto.promotionalPrice ?? null,
+            wholesalePrice: dto.wholesalePrice ?? null,
             reorderPoint: dto.reorderPoint ?? 5,
             reorderQuantity: dto.reorderQuantity ?? 20,
           },
@@ -639,6 +689,8 @@ export class ProductsService {
             ...(dto.costPrice !== undefined ? { costPrice: dto.costPrice } : {}),
             ...(dto.sellingPrice !== undefined ? { sellingPrice: dto.sellingPrice } : {}),
             ...(dto.compareAtPrice !== undefined ? { compareAtPrice: dto.compareAtPrice } : {}),
+            ...(dto.promotionalPrice !== undefined ? { promotionalPrice: dto.promotionalPrice } : {}),
+            ...(dto.wholesalePrice !== undefined ? { wholesalePrice: dto.wholesalePrice } : {}),
             ...(dto.reorderPoint !== undefined ? { reorderPoint: dto.reorderPoint } : {}),
             ...(dto.reorderQuantity !== undefined ? { reorderQuantity: dto.reorderQuantity } : {}),
             ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
@@ -699,7 +751,7 @@ export class ProductsService {
           v.sku,
           v.barcode ?? "",
           v.name,
-          v.costPrice.toFixed(2),
+          v.costPrice !== undefined ? v.costPrice.toFixed(2) : "",
           v.sellingPrice.toFixed(2),
           v.reorderPoint,
           v.reorderQuantity,

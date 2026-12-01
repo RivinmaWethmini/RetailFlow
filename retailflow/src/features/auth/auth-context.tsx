@@ -10,6 +10,7 @@ import {
   setInMemoryTokens,
   type AuthSessionData,
 } from "@/lib/api-client";
+import { clearTenantImageCache } from "@/lib/tenant-image-cache";
 
 export type AuthStatus = "loading" | "authenticated" | "unauthenticated";
 
@@ -54,6 +55,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const clearSession = useCallback(() => {
     clearInMemoryTokens();
+    clearTenantImageCache();
     setSession(null);
     setStatus("unauthenticated");
   }, []);
@@ -133,6 +135,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         auth: true,
         body: { tenantId },
       });
+      clearTenantImageCache();
       applySession(data);
       return data;
     },

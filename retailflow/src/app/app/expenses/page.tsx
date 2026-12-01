@@ -3,5 +3,5 @@ import { WorkspaceModulePlaceholder } from "@/features/app/workspace-views";
 
 export const metadata: Metadata = { title: "Expenses" };
 export default function AppExpensesPage() {
-  return <WorkspaceModulePlaceholder title="Expenses" description="Operating expense tracking and gross-profit visibility arrive in Phase 3.4." phase="Phase 3.4" requiredPermission="finance.read" demoPath="/demo/app/expenses" />;
+  return <WorkspaceModulePlaceholder title="Expenses" description="Track store operating expenses, rent, utilities, and supplier bills in one place." requiredPermission="finance.read" demoPath="/demo/app/expenses" />;
 }

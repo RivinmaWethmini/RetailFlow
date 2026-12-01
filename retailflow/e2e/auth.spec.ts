@@ -2,10 +2,13 @@ import { test, expect } from "@playwright/test";
 import path from "node:path";
 
 const SCREENSHOT_DIR = path.join(process.cwd(), "docs", "screenshots");
+const SAMPLE_PHOTO = path.join(process.cwd(), "public", "products", "linen-shirt.jpg");
 
-test.describe("Phase 3.2 Authenticated Business Mode E2E (Live API + PostgreSQL)", () => {
+test.describe("Phase 3.2 – 3.4 Authenticated Business Mode E2E (Live API + PostgreSQL)", () => {
   test("redirects unauthenticated visitors from /app to /login with safe next parameter", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
+
+
     await page.goto("/app/settings", { waitUntil: "networkidle" });
     await expect(page).toHaveURL(/\/login\?next=%2Fapp%2Fsettings/);
   });
@@ -35,13 +38,14 @@ test.describe("Phase 3.2 Authenticated Business Mode E2E (Live API + PostgreSQL)
     await page.getByRole("button", { name: /Create business workspace/i }).click();
 
     await expect(page).toHaveURL(/\/app$/);
-    await expect(page.getByText(/Welcome, Tharushi Perera/i)).toBeVisible();
+    await expect(page.getByText(/Welcome back, Tharushi Perera/i)).toBeVisible();
     await expect(page.getByText(/Serendib Wear Co\./i).first()).toBeVisible();
 
-    // Critical: ZERO fictional demo data leaked into the newly registered business!
+    // Critical: ZERO fictional demo data or developer jargon leaked into the newly registered business
     const bodyText = await page.locator("body").innerText();
     expect(bodyText).not.toContain("Lanka Linen");
     expect(bodyText).not.toContain("LKR 2,529,067");
+    expect(bodyText).not.toMatch(/PostgreSQL|Row-Level Security|Phase 3\./i);
     expect(bodyText).toContain("LKR 0");
 
     // Verify ZERO tokens stored in localStorage
@@ -53,7 +57,7 @@ test.describe("Phase 3.2 Authenticated Business Mode E2E (Live API + PostgreSQL)
     // Reload page -> session must restore cleanly via HttpOnly refresh cookie
     await page.reload({ waitUntil: "networkidle" });
     await expect(page).toHaveURL(/\/app$/);
-    await expect(page.getByText(/Welcome, Tharushi Perera/i)).toBeVisible();
+    await expect(page.getByText(/Welcome back, Tharushi Perera/i)).toBeVisible();
 
     // Navigate to User & Business Settings and capture screenshots
     await page.goto("/app/settings", { waitUntil: "networkidle" });
@@ -78,7 +82,7 @@ test.describe("Phase 3.2 Authenticated Business Mode E2E (Live API + PostgreSQL)
     await expect(page).toHaveURL(/\/login/);
   });
 
-  test("supports authenticated multi-tenant switching and enforces RBAC UI feedback for Cashier", async ({ page }) => {
+  test("supports authenticated multi-tenant switching and enforces RBAC UI feedback and cost hiding for Cashier", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/login", { waitUntil: "networkidle" });
 
@@ -86,7 +90,6 @@ test.describe("Phase 3.2 Authenticated Business Mode E2E (Live API + PostgreSQL)
     await page.getByLabel(/Email address/i).fill("nimali@lankalinen.example");
     await page.getByLabel(/^Password$/i).fill("VelnoraDev#2026");
     await page.getByRole("button", { name: /^Sign in$/i }).click();
-
     await expect(page).toHaveURL(/\/app$/);
 
     // Switch tenant via topbar business selector
@@ -96,7 +99,7 @@ test.describe("Phase 3.2 Authenticated Business Mode E2E (Live API + PostgreSQL)
     await switcher.selectOption("22222222-2222-4222-8222-222222222222");
     await expect(page.getByText(/Switched to Kandy Craft Studio/i)).toBeVisible();
 
-    // Sign out and log in as Cashier (Kasun) to verify RBAC restricted view on /app/expenses
+    // Sign out and log in as Cashier (Kasun) to verify RBAC restricted view & hidden profit/cost
     await page.getByRole("button", { name: /Account menu/i }).click();
     await page.getByRole("menuitem", { name: /Sign out/i }).click();
     await expect(page).toHaveURL(/\/login/);
@@ -105,33 +108,32 @@ test.describe("Phase 3.2 Authenticated Business Mode E2E (Live API + PostgreSQL)
     await page.getByLabel(/^Password$/i).fill("VelnoraDev#2026");
     await page.getByRole("button", { name: /^Sign in$/i }).click();
     await expect(page).toHaveURL(/\/app$/);
+    await expect(page.getByText(/Estimated gross profit/i)).toHaveCount(0);
 
     await page.goto("/app/expenses", { waitUntil: "networkidle" });
     await expect(page.getByText(/Permission required/i)).toBeVisible();
-    await expect(page.getByText(/finance\.read/i)).toBeVisible();
+    await expect(page.getByText(/Access restricted/i)).toBeVisible();
 
     // Verify authenticated mobile viewport (390px) has zero horizontal overflow
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/app", { waitUntil: "networkidle" });
-    const mobileAppOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
-    expect(mobileAppOverflow).toBe(false);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
     await page.goto("/app/settings", { waitUntil: "networkidle" });
-    const mobileSettingsOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
-    expect(mobileSettingsOverflow).toBe(false);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
   });
 
-  test("Phase 3.3 real PostgreSQL catalog, supplier, inventory balances, receipts & immutable ledger workflow", async ({ page }) => {
+  test("Phase 3.3 & 3.4 end-to-end clothing shop workflow: supplier, photo upload, product, restock, shift, POS sale, public QR receipt, partial return & live dashboard", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/login", { waitUntil: "networkidle" });
 
-    // Log in as Owner of Lanka Linen Co. (seeded real PostgreSQL catalog + low-stock SKU)
+    // Sign in as Owner of Lanka Linen Co.
     await page.getByLabel(/Email address/i).fill("nimali@lankalinen.example");
     await page.getByLabel(/^Password$/i).fill("VelnoraDev#2026");
     await page.getByRole("button", { name: /^Sign in$/i }).click();
     await expect(page).toHaveURL(/\/app$/);
 
-    // 1. Suppliers page — verify real seeded supplier & add a new supplier
-    await page.goto("/app/suppliers", { waitUntil: "networkidle" });
+    // 1. Suppliers — verify real supplier & add a new supplier
+    await page.getByRole("link", { name: /^Suppliers$/i }).first().click();
     await expect(page.getByText(/Kandy Weave Mills/i)).toBeVisible();
     await page.getByRole("button", { name: /Add supplier/i }).click();
     await page.getByLabel(/Supplier name/i).fill("Colombo Organic Yarn");
@@ -140,39 +142,102 @@ test.describe("Phase 3.2 Authenticated Business Mode E2E (Live API + PostgreSQL)
     await expect(page.getByRole("table").getByText("Colombo Organic Yarn")).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "authenticated-suppliers-1440.png"), fullPage: false });
 
-    // 2. Products page — verify real seeded SKU, create a new real product, and test SKU lookup
-    await page.goto("/app/products", { waitUntil: "networkidle" });
+    // 2. Products — create a new product with real JPEG photo upload + buying/selling prices + opening stock
+    await page.getByRole("link", { name: /^Products$/i }).first().click();
     await expect(page.getByText(/Ceylon Linen Camp Shirt/i).first()).toBeVisible();
-    await page.getByRole("button", { name: /New product/i }).click();
+    await page.getByRole("button", { name: /Add product/i }).click();
     await page.getByLabel(/Product name/i).fill("Matara Cotton Tunic");
+    await page.getByLabel(/Upload product photos/i).setInputFiles(SAMPLE_PHOTO);
+    await page.getByLabel(/Buying price \(LKR\)/i).fill("2400");
+    await page.getByLabel(/Selling price \(LKR\)/i).fill("5200");
     await page.getByLabel(/^SKU \*/i).fill("LL-TUNIC-S");
     await page.getByLabel(/Variant label/i).fill("Sand / Small");
-    await page.getByLabel(/Cost \(LKR\)/i).fill("2400");
-    await page.getByLabel(/Price \(LKR\)/i).fill("5200");
     await page.getByLabel(/Opening stock/i).fill("14");
-    await page.getByRole("button", { name: /Create product/i }).click();
-    await expect(page.getByRole("table").getByText("Matara Cotton Tunic")).toBeVisible();
+    await page.getByRole("button", { name: /Save product/i }).click();
+    // Wait for modal to close (ensuring both product creation AND photo upload completed)
+    await expect(page.getByRole("dialog")).toBeHidden({ timeout: 15_000 });
+    await expect(page.getByText("Matara Cotton Tunic").first()).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "authenticated-products-1440.png"), fullPage: false });
 
-    // 3. Inventory page — verify live balances, record stock receipt, check immutable ledger & alerts
-    await page.goto("/app/inventory", { waitUntil: "networkidle" });
+    // 3. Inventory — record supplier stock receipt & verify clean zero-underscore labels
+    await page.getByRole("link", { name: /^Inventory$/i }).first().click();
     await expect(page.getByText(/LL-TUNIC-S/i)).toBeVisible();
     await page.getByRole("button", { name: /Receive stock/i }).click();
     await page.getByLabel(/Quantity received/i).fill("6");
-    await page.getByLabel(/GRN \/ Reference/i).fill("GRN-E2E-01");
+    await page.getByLabel(/Reference number/i).fill("GRN-E2E-01");
     await page.getByRole("button", { name: /Confirm stock receipt/i }).click();
     await expect(page.getByText(/Stock receipt GRN-E2E-01 recorded/i)).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "authenticated-inventory-1440.png"), fullPage: false });
 
-    // Verify immutable ledger shows STOCK_RECEIPT & OPENING_BALANCE
     await page.getByRole("tab", { name: /Stock Ledger/i }).click();
-    await expect(page.getByText(/STOCK_RECEIPT/i).first()).toBeVisible();
+    await expect(page.getByText(/Stock received/i).first()).toBeVisible();
+    const invText = await page.locator("body").innerText();
+    expect(invText).not.toContain("STOCK_RECEIPT");
+    expect(invText).not.toContain("OPENING_BALANCE");
 
-    // Verify mobile viewport (390px) has zero overflow on /app/products & /app/inventory
+    // 4. Production POS — open cashier shift, add product, complete sale, verify receipt + public PII-free QR link
+    await page.getByRole("link", { name: /^Point of sale$/i }).first().click();
+    await expect(page.getByText("Matara Cotton Tunic").first()).toBeVisible({ timeout: 10_000 });
+    const openShiftBtn = page.getByRole("button", { name: /Open cashier shift/i });
+    if (await openShiftBtn.isVisible()) {
+      await openShiftBtn.click();
+      await page.getByLabel(/Opening cash float/i).fill("10000");
+      await page.getByRole("button", { name: /^Open shift$/i }).click();
+      await expect(page.getByText(/Shift open/i)).toBeVisible();
+    }
+
+    await page.getByRole("button", { name: /Matara Cotton Tunic/i }).click();
+    await page.getByLabel(/Customer name/i).fill("Private E2E Buyer");
+    await page.getByLabel(/Customer phone/i).fill("+94 77 555 0199");
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "authenticated-pos-1440.png"), fullPage: false });
+    await page.getByRole("button", { name: /Complete sale/i }).click();
+    await expect(page.getByText(/Sale completed/i).first()).toBeVisible({ timeout: 10_000 });
+
+    const digitalReceiptHref = await page.getByRole("link", { name: /Digital receipt/i }).getAttribute("href");
+    expect(digitalReceiptHref).toMatch(/^\/receipt\/live\//);
+    await page.keyboard.press("Escape");
+
+    // 5. Orders & Returns — verify persisted order, open order detail, process return
+    await page.getByRole("link", { name: /^Orders$/i }).first().click();
+    await expect(page.getByText("Private E2E Buyer").first()).toBeVisible({ timeout: 10_000 });
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "authenticated-orders-1440.png"), fullPage: false });
+
+    await page.getByRole("button", { name: /^Details$/i }).first().click();
+    await page.getByRole("button", { name: /Process return/i }).click();
+    await page.getByLabel(/Reason \*/i).fill("Size exchange");
+    await page.getByRole("button", { name: /Confirm return & refund/i }).click();
+    await expect(page.getByText(/Return .* processed/i)).toBeVisible({ timeout: 10_000 });
+    await page.keyboard.press("Escape");
+
+    // 6. Live Business Dashboard — reflects real sales & zero developer jargon
+    await page.getByRole("link", { name: /^Overview$/i }).first().click();
+    await expect(page.getByText(/Today's sales/i)).toBeVisible();
+    await expect(page.getByText(/Recent transactions/i)).toBeVisible();
+    const dashText = await page.locator("body").innerText();
+    expect(dashText).not.toMatch(/PostgreSQL|Row-Level Security|Phase 3\./i);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "authenticated-dashboard-live-1440.png"), fullPage: false });
+
+    // 7. Public QR Digital Receipt — loads without auth & exposes ZERO customer PII or buying costs
+    if (digitalReceiptHref) {
+      await page.goto(digitalReceiptHref, { waitUntil: "networkidle" });
+      await expect(page.getByText(/Matara Cotton Tunic/i)).toBeVisible({ timeout: 10_000 });
+      const pubText = await page.locator("body").innerText();
+      expect(pubText).not.toContain("Private E2E Buyer");
+      expect(pubText).not.toContain("555 0199");
+      expect(pubText).not.toContain("2,400");
+    }
+
+    // 8. Mobile 390px responsiveness on Products, POS, and Inventory
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/app/products", { waitUntil: "networkidle" });
+    await expect(page.getByText("Matara Cotton Tunic").first()).toBeVisible({ timeout: 10_000 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
+    await page.goto("/app/pos", { waitUntil: "networkidle" });
+    await expect(page.getByText("Matara Cotton Tunic").first()).toBeVisible({ timeout: 10_000 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "authenticated-pos-390.png"), fullPage: false });
     await page.goto("/app/inventory", { waitUntil: "networkidle" });
+    await expect(page.getByText(/Stock Balances/i)).toBeVisible({ timeout: 10_000 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
   });
 });

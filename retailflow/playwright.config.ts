@@ -10,7 +10,13 @@ export default defineConfig({
     baseURL: "http://localhost:3000",
     trace: "off",
     launchOptions: {
-      args: ["--disable-gpu", "--disable-dev-shm-usage"],
+      args: [
+        "--disable-gpu",
+        "--disable-dev-shm-usage",
+        "--disable-extensions",
+        "--disable-background-networking",
+        "--js-flags=--max-old-space-size=256",
+      ],
     },
   },
   projects: [

@@ -35,7 +35,7 @@ export function Hero() {
         <p className="eyebrow">Intelligent Business Suite</p>
         <TextReveal as="h1" text={"Clarity in every\nbusiness decision."} className="display-xl mt-5 max-w-5xl" />
         <div className="mt-8 grid gap-8 md:mt-12 md:grid-cols-[1fr_auto] md:items-end">
-          <p className="lede">Velnora is premium intelligent business management software connecting your counter, stock, customers, orders and deliveries in one calm workspace. Every sale, every customer, every decision — connected.</p>
+          <p className="lede">Velnora is premium intelligent business management software connecting your counter, stock, customers, orders and deliveries in one calm workspace.</p>
           <div className="flex flex-col gap-3 sm:flex-row">
             <ButtonLink href="#pos-demo" size="lg"><ArrowDown className="size-4" aria-hidden /> Try the interactive demo</ButtonLink>
             <ButtonLink href="/features" variant="outline" size="lg">Explore Velnora</ButtonLink>
@@ -46,7 +46,7 @@ export function Hero() {
         <Reveal>
           <div className="rounded-[1.75rem] border border-line bg-sage/50 p-2.5 md:p-4">
             <div className="flex items-center justify-between px-2 pb-3 pt-1 text-xs text-muted">
-              <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-emerald" /> Live POS · fictional products · nothing leaves your browser</span>
+              <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-emerald" /> Interactive Point of Sale</span>
               <span className="hidden sm:inline">Prices in LKR · tax configurable</span>
             </div>
             <div className="rounded-2xl bg-ivory p-3 md:p-5"><Pos mode="demo" /></div>

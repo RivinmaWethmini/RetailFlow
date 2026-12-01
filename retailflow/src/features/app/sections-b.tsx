@@ -15,6 +15,7 @@ import { toast } from "@/components/ui/toast";
 import { Receipt } from "@/components/receipt";
 import { saveReceipt, toReceipt } from "@/lib/receipts";
 import { CodPanel } from "@/features/intelligence/panels";
+import { formatDisplayLabel } from "@/lib/labels";
 import { ConfirmDialog, Kpi, ORDER_STATUSES, StatusBadge, channelLabel } from "./common";
 import { useSnapshot, useUi } from "./hooks";
 
@@ -101,7 +102,7 @@ export function Orders() {
   return (
     <div className="space-y-4">
       <div role="note" className="rounded-2xl border border-line bg-sage/45 px-4 py-3 text-xs text-forest">
-        <strong>Social Commerce Order Inbox (Phase 1 mock).</strong> WhatsApp, Instagram, online and in-store orders share one queue. No live Meta or WhatsApp API is connected — use <em>New order</em> to log social orders manually.
+        <strong>Unified Order Inbox (Sample Demo).</strong> WhatsApp, Instagram, online and in-store orders share one queue. Use <em>New order</em> to log a manual order in this sandbox.
       </div>
 
       <div role="group" aria-label="Filter by channel" className="hide-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1">
@@ -149,7 +150,7 @@ export function Orders() {
             },
             { key: "c", header: "Customer", cell: (o) => cById.get(o.customerId ?? "")?.name ?? <span className="text-muted">Walk-in</span> },
             { key: "i", header: "Items", cell: (o) => <span className="text-xs">{o.lines.map((l) => `${l.name} ×${l.qty}`).join(", ")}</span>, hideOnMobile: true },
-            { key: "p", header: "Payment", cell: (o) => <span className="capitalize">{o.payMethod} {o.paid ? <Badge tone="good" className="ml-1">Paid</Badge> : <Badge tone="warn" className="ml-1">Unpaid</Badge>}</span> },
+            { key: "p", header: "Payment", cell: (o) => <span>{formatDisplayLabel(o.payMethod)} {o.paid ? <Badge tone="good" className="ml-1">Paid</Badge> : <Badge tone="warn" className="ml-1">Unpaid</Badge>}</span> },
             { key: "t", header: "Total", align: "right", sort: (o) => o.total, cell: (o) => lkr(o.total) },
             {
               key: "s", header: "Status", sort: (o) => o.status,
@@ -237,7 +238,7 @@ export function Suppliers() {
           { key: "l", header: "Lead time", align: "right", sort: (s) => s.leadTimeDays, cell: (s) => `${s.leadTimeDays} days` },
           { key: "p", header: "Products supplied", align: "right", cell: (s) => products.filter((p) => p.supplierId === s.id).length },
           { key: "po", header: "Purchase orders", align: "right", cell: (s) => purchases.filter((x) => x.supplierId === s.id).length },
-          { key: "c", header: "Contact (fictional)", cell: (s) => <span className="text-muted">{s.contact}</span> },
+          { key: "c", header: "Contact", cell: (s) => <span className="text-muted">{s.contact}</span> },
         ]}
       />
     </Panel>
@@ -454,14 +455,11 @@ export function Expenses() {
 
   return (
     <div className="space-y-4">
-      <div role="note" className="rounded-2xl border border-line bg-champagne/25 px-4 py-3 text-xs text-forest">
-        <strong>Finance estimate — not a full accounting report.</strong> Gross profit below is calculated from seeded product unit costs minus discounts, excluding tax accounting, depreciation and statutory filings.
-      </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label={`Net sales (${range}d)`} value={lkr(k.revenue)} />
-        <Kpi label={`Gross profit est. (${range}d)`} value={lkr(k.grossProfit)} sub={`${k.margin.toFixed(1)}% margin`} />
+        <Kpi label={`Estimated gross profit (${range}d)`} value={lkr(k.grossProfit)} sub={`${k.margin.toFixed(1)}% margin`} />
         <Kpi label={`Operating expenses (${range}d)`} value={lkr(windowExp)} />
-        <Kpi label="Est. after expenses" value={lkr(k.grossProfit - windowExp)} tone={k.grossProfit - windowExp >= 0 ? "good" : "bad"} sub={`60d COGS ${lkr(totalCogs)}`} />
+        <Kpi label="Estimated net operating margin" value={lkr(k.grossProfit - windowExp)} tone={k.grossProfit - windowExp >= 0 ? "good" : "bad"} sub={`60d cost of goods ${lkr(totalCogs)}`} />
       </div>
       <Panel title="Expense log">
         <DataTable
@@ -541,8 +539,8 @@ export function DeliveryView() {
               {
                 key: "s", header: "Status", sort: (d) => d.status,
                 cell: (d) => (
-                  <Select aria-label={`Delivery status for ${d.tracking}`} value={d.status} onChange={(e) => { setDeliveryStatus(d.id, e.target.value as DeliveryStatus); toast(`Parcel ${d.tracking} marked ${e.target.value}`, "info"); }} className="w-32 !min-h-9 text-xs">
-                    {D_STATUSES.map((s) => <option key={s} value={s}>{s.replace("_", " ")}</option>)}
+                  <Select aria-label={`Delivery status for ${d.tracking}`} value={d.status} onChange={(e) => { setDeliveryStatus(d.id, e.target.value as DeliveryStatus); toast(`Parcel ${d.tracking} marked ${formatDisplayLabel(e.target.value)}`, "info"); }} className="w-32 !min-h-9 text-xs">
+                    {D_STATUSES.map((s) => <option key={s} value={s}>{formatDisplayLabel(s)}</option>)}
                   </Select>
                 ),
               },

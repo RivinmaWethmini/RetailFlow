@@ -113,6 +113,18 @@ export class CreateVariantInputDto {
 
   @IsOptional()
   @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  promotionalPrice?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  wholesalePrice?: number;
+
+  @IsOptional()
+  @Type(() => Number)
   @IsInt()
   @Min(0)
   @Max(100000)
@@ -275,6 +287,18 @@ export class UpdateVariantDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   compareAtPrice?: number | null;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  promotionalPrice?: number | null;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  wholesalePrice?: number | null;
 
   @IsOptional()
   @Type(() => Number)

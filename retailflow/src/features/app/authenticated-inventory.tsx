@@ -6,8 +6,8 @@ import { Badge, Field, Input, Panel, Select } from "@/components/ui/kit";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
-import { ApiError } from "@/lib/api-client";
 import { useAuth } from "@/features/auth/auth-context";
+import { formatDisplayLabel, friendlyErrorMessage } from "@/lib/labels";
 import { Kpi } from "./common";
 import {
   catalogApi,
@@ -25,6 +25,7 @@ type InvTab = "balances" | "ledger" | "alerts" | "locations";
 export function AuthenticatedInventoryView() {
   const { session, hasPermission } = useAuth();
   const canManage = hasPermission("inventory.manage");
+  const canSeeCost = hasPermission("reports.profit");
 
   const [tab, setTab] = useState<InvTab>("balances");
   const [locations, setLocations] = useState<LocationRecord[]>([]);
@@ -89,7 +90,7 @@ export function AuthenticatedInventoryView() {
         setRcptVariantId((prev) => prev || bals[0].variantId);
       }
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : "Failed to load inventory", "error");
+      toast(friendlyErrorMessage(err, "Could not load inventory."), "error");
     } finally {
       setLoading(false);
     }
@@ -118,7 +119,7 @@ export function AuthenticatedInventoryView() {
       setOpenAdjust(false);
       await loadAll(locationFilter, lowOnly);
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : "Stock adjustment failed", "error");
+      toast(friendlyErrorMessage(err, "Stock adjustment could not be recorded."), "error");
     } finally {
       setSaving(false);
     }
@@ -138,7 +139,7 @@ export function AuthenticatedInventoryView() {
           {
             variantId: rcptVariantId,
             quantity: Number(rcptQty) || 1,
-            ...(rcptUnitCost.trim() ? { unitCost: Number(rcptUnitCost) } : {}),
+            ...(canSeeCost && rcptUnitCost.trim() ? { unitCost: Number(rcptUnitCost) } : {}),
           },
         ],
       });
@@ -149,7 +150,7 @@ export function AuthenticatedInventoryView() {
       setOpenReceipt(false);
       await loadAll(locationFilter, lowOnly);
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : "Stock receipt failed", "error");
+      toast(friendlyErrorMessage(err, "Stock receipt could not be recorded."), "error");
     } finally {
       setSaving(false);
     }
@@ -173,7 +174,7 @@ export function AuthenticatedInventoryView() {
       setOpenLocation(false);
       await loadAll(locationFilter, lowOnly);
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : "Could not create location", "error");
+      toast(friendlyErrorMessage(err, "Could not add location."), "error");
     } finally {
       setSaving(false);
     }
@@ -183,9 +184,9 @@ export function AuthenticatedInventoryView() {
     try {
       const csv = await catalogApi.exportInventoryCsv(locationFilter || undefined);
       triggerCsvDownload(csv, `velnora-inventory-${session?.activeTenant.slug ?? "stock"}.csv`);
-      toast("Inventory CSV exported", "success");
+      toast("Inventory exported", "success");
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : "Export failed", "error");
+      toast(friendlyErrorMessage(err, "Export failed."), "error");
     }
   };
 
@@ -193,28 +194,34 @@ export function AuthenticatedInventoryView() {
 
   const currency = session.activeTenant.currency;
   const totalUnits = balances.reduce((s, b) => s + b.onHand, 0);
-  const totalStockValue = balances.reduce((s, b) => s + b.stockValueCost, 0);
+  const totalStockValue = balances.reduce((s, b) => s + (b.stockValueCost ?? 0), 0);
   const uniqueVariants = Array.from(new Map(balances.map((b) => [b.variantId, b])).values());
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label="Total units on hand" value={totalUnits.toLocaleString()} sub={`${locations.length} active location(s)`} />
-        <Kpi
-          label={`Stock value (${currency})`}
-          value={`${currency} ${Math.round(totalStockValue).toLocaleString()}`}
-          sub="At variant cost price"
-        />
+      <div className={`grid grid-cols-2 gap-3 ${canSeeCost ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
+        <Kpi label="Units on hand" value={totalUnits.toLocaleString()} sub={`${locations.length} active location(s)`} />
+        {canSeeCost && (
+          <Kpi
+            label={`Stock value (${currency})`}
+            value={`${currency} ${Math.round(totalStockValue).toLocaleString()}`}
+            sub="At current buying cost"
+          />
+        )}
         <Kpi
           label="Low-stock alerts"
           value={alerts.length}
-          sub={alerts.some((a) => a.severity === "OUT_OF_STOCK") ? "Includes out-of-stock SKUs" : "Below reorder threshold"}
+          sub={alerts.some((a) => a.severity === "OUT_OF_STOCK") ? "Includes out-of-stock items" : "Below reorder point"}
           tone={alerts.length > 0 ? "bad" : "good"}
         />
         <Kpi
-          label="Est. reorder budget"
-          value={`${currency} ${Math.round(reorders?.totalEstimatedCost ?? 0).toLocaleString()}`}
-          sub={`${reorders?.totalSuggestedUnits ?? 0} suggested units`}
+          label={canSeeCost ? "Est. reorder budget" : "Suggested restock"}
+          value={
+            canSeeCost
+              ? `${currency} ${Math.round(reorders?.totalEstimatedCost ?? 0).toLocaleString()}`
+              : `${reorders?.totalSuggestedUnits ?? 0} units`
+          }
+          sub={`${reorders?.totalSuggestedUnits ?? 0} units across ${reorders?.count ?? 0} item(s)`}
         />
       </div>
 
@@ -298,13 +305,13 @@ export function AuthenticatedInventoryView() {
           }
         >
           {loading ? (
-            <div className="p-8 text-center text-sm text-muted">Loading balances from PostgreSQL...</div>
+            <div className="p-8 text-center text-sm text-muted">Loading stock balances...</div>
           ) : balances.length === 0 ? (
             <div className="flex flex-col items-center gap-2 px-6 py-14 text-center">
               <Warehouse className="size-8 text-forest/60" aria-hidden />
-              <p className="font-display text-lg">No inventory balances yet</p>
+              <p className="font-display text-lg">No stock balances yet</p>
               <p className="max-w-md text-sm text-muted">
-                Create products in the Catalog first to begin tracking live stock balances and immutable stock movements.
+                Add products in your catalog to track stock levels and movement history across locations.
               </p>
             </div>
           ) : (
@@ -351,7 +358,7 @@ export function AuthenticatedInventoryView() {
       )}
 
       {tab === "ledger" && (
-        <Panel title="Immutable stock movement ledger (append-only)">
+        <Panel title="Stock movement history">
           {movements.length === 0 ? (
             <div className="p-10 text-center text-sm text-muted">No stock movements recorded yet.</div>
           ) : (
@@ -359,12 +366,12 @@ export function AuthenticatedInventoryView() {
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-line bg-ivory/70 text-xs uppercase tracking-wider text-muted">
                   <tr>
-                    <th className="px-4 py-3">Timestamp</th>
-                    <th className="px-4 py-3">SKU &amp; Location</th>
-                    <th className="px-4 py-3">Type</th>
-                    <th className="px-4 py-3 text-right">Delta</th>
+                    <th className="px-4 py-3">Date &amp; time</th>
+                    <th className="px-4 py-3">Item &amp; location</th>
+                    <th className="px-4 py-3">Activity</th>
+                    <th className="px-4 py-3 text-right">Change</th>
                     <th className="px-4 py-3 text-right">Balance after</th>
-                    <th className="px-4 py-3">Reason / Actor</th>
+                    <th className="px-4 py-3">Notes &amp; staff</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -380,7 +387,7 @@ export function AuthenticatedInventoryView() {
                         </p>
                       </td>
                       <td className="px-4 py-3">
-                        <Badge tone={m.quantityDelta > 0 ? "good" : "warn"}>{m.movementType}</Badge>
+                        <Badge tone={m.quantityDelta > 0 ? "good" : "warn"}>{formatDisplayLabel(m.movementType)}</Badge>
                       </td>
                       <td
                         className={`num px-4 py-3 text-right font-semibold ${
@@ -404,10 +411,10 @@ export function AuthenticatedInventoryView() {
       )}
 
       {tab === "alerts" && (
-        <Panel title="Low-stock alerts & deterministic reorder recommendations">
+        <Panel title="Low-stock alerts & reorder suggestions">
           {!reorders || reorders.items.length === 0 ? (
             <div className="p-10 text-center text-sm text-muted">
-              All tracked SKUs are above their reorder points.
+              All tracked items are above their reorder points.
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -418,7 +425,7 @@ export function AuthenticatedInventoryView() {
                     <th className="px-4 py-3">Supplier / Lead</th>
                     <th className="px-4 py-3 text-right">On hand / Min</th>
                     <th className="px-4 py-3 text-right">Suggested order</th>
-                    <th className="px-4 py-3 text-right">Est. cost</th>
+                    {canSeeCost && <th className="px-4 py-3 text-right">Est. cost</th>}
                     {canManage && <th className="px-4 py-3 text-right">Action</th>}
                   </tr>
                 </thead>
@@ -451,9 +458,11 @@ export function AuthenticatedInventoryView() {
                       <td className="num px-4 py-3 text-right font-semibold text-forest">
                         +{item.suggestedOrderQty}
                       </td>
-                      <td className="num px-4 py-3 text-right font-medium">
-                        {currency} {item.estimatedCost.toLocaleString()}
-                      </td>
+                      {canSeeCost && (
+                        <td className="num px-4 py-3 text-right font-medium">
+                          {item.estimatedCost !== undefined ? `${currency} ${item.estimatedCost.toLocaleString()}` : "—"}
+                        </td>
+                      )}
                       {canManage && (
                         <td className="px-4 py-3 text-right">
                           <Button
@@ -463,7 +472,7 @@ export function AuthenticatedInventoryView() {
                               setRcptVariantId(item.variantId);
                               setRcptQty(String(item.suggestedOrderQty));
                               setRcptSupplierId(item.supplier?.id ?? "");
-                              setRcptUnitCost(String(item.unitCost));
+                              setRcptUnitCost(item.unitCost !== undefined ? String(item.unitCost) : "");
                               setOpenReceipt(true);
                             }}
                           >
@@ -504,7 +513,7 @@ export function AuthenticatedInventoryView() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge tone="neutral">{loc.type}</Badge>
+                  <Badge tone="neutral">{formatDisplayLabel(loc.type)}</Badge>
                   {loc.isDefault && <Badge tone="good">Default</Badge>}
                 </div>
               </div>
@@ -559,13 +568,13 @@ export function AuthenticatedInventoryView() {
             <Field label="Quantity *">
               {(p) => <Input {...p} type="number" min={1} value={adjQty} onChange={(e) => setAdjQty(e.target.value)} required />}
             </Field>
-            <Field label="Reason (stored in immutable ledger) *">
+            <Field label="Reason *">
               {(p) => (
                 <Input
                   {...p}
                   value={adjReason}
                   onChange={(e) => setAdjReason(e.target.value)}
-                  placeholder="e.g. Monthly cycle count variance"
+                  placeholder="e.g. Monthly stock count update"
                   minLength={3}
                   required
                 />
@@ -622,14 +631,16 @@ export function AuthenticatedInventoryView() {
                 </Select>
               )}
             </Field>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className={`grid gap-3 ${canSeeCost ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
               <Field label="Quantity received *">
                 {(p) => <Input {...p} type="number" min={1} value={rcptQty} onChange={(e) => setRcptQty(e.target.value)} required />}
               </Field>
-              <Field label={`Unit cost (${currency})`}>
-                {(p) => <Input {...p} type="number" min={0} step="0.01" value={rcptUnitCost} onChange={(e) => setRcptUnitCost(e.target.value)} placeholder="Optional" />}
-              </Field>
-              <Field label="GRN / Reference">
+              {canSeeCost && (
+                <Field label={`Unit buying price (${currency})`}>
+                  {(p) => <Input {...p} type="number" min={0} step="0.01" value={rcptUnitCost} onChange={(e) => setRcptUnitCost(e.target.value)} placeholder="Optional" />}
+                </Field>
+              )}
+              <Field label="Reference number">
                 {(p) => <Input {...p} value={rcptRef} onChange={(e) => setRcptRef(e.target.value)} placeholder="e.g. GRN-001" />}
               </Field>
             </div>

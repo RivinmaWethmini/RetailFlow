@@ -1,11 +1,26 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Inter, Noto_Sans_Sinhala } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
-const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-fraunces", display: "swap", axes: ["opsz"] });
-const sinhala = Noto_Sans_Sinhala({ subsets: ["sinhala"], variable: "--font-sinhala", display: "swap" });
+const inter = localFont({
+  src: "./fonts/inter-latin.woff2",
+  variable: "--font-inter",
+  weight: "400 700",
+  display: "swap",
+});
+const fraunces = localFont({
+  src: "./fonts/fraunces-latin.woff2",
+  variable: "--font-fraunces",
+  weight: "400 700",
+  display: "swap",
+});
+const sinhala = localFont({
+  src: "./fonts/noto-sans-sinhala.woff2",
+  variable: "--font-sinhala",
+  weight: "400 700",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   applicationName: "Velnora",
@@ -36,13 +51,13 @@ export const metadata: Metadata = {
     siteName: "Velnora",
     title: "Velnora — Clarity in every business decision.",
     description:
-      "Every sale, every customer, every decision — connected. Premium intelligent business management software.",
+      "Premium intelligent business management software connecting point of sale, inventory, orders, and insights.",
     locale: "en_US",
   },
   twitter: {
     card: "summary_large_image",
     title: "Velnora — Intelligent Business Suite",
-    description: "Clarity in every business decision. Every sale, every customer, every decision — connected.",
+    description: "Clarity in every business decision. Modern point of sale, inventory, and store operations.",
   },
   appleWebApp: { capable: true, title: "Velnora", statusBarStyle: "default" },
 };

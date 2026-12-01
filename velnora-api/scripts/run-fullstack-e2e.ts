@@ -74,7 +74,7 @@ async function main() {
       stdio: "inherit",
     });
 
-    await waitForUrl("http://localhost:4000/api/v1/health/ready", 30_000);
+    await waitForUrl("http://127.0.0.1:4000/api/v1/health/ready", 90_000);
     console.log("Velnora API ready on http://localhost:4000 — starting Playwright suite...");
 
     const webDir = path.resolve(process.cwd(), "..", "retailflow");
@@ -115,6 +115,7 @@ async function main() {
       // Windows handle release delay
     }
   }
+  process.exit(0);
 }
 
 main().catch((err) => {

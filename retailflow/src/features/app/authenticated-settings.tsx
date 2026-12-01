@@ -9,6 +9,7 @@ import { Tabs, Tab, TabList, TabPanel } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
 import { useAuth } from "@/features/auth/auth-context";
 import { ApiError, apiRequest, setInMemoryTokens, type AuthSessionData } from "@/lib/api-client";
+import { formatDisplayLabel } from "@/lib/labels";
 import { fmtDateTime } from "@/lib/utils";
 import { ConfirmDialog } from "./common";
 
@@ -247,7 +248,7 @@ export function AuthenticatedSettings() {
       <TabPanel value="profile" className="grid gap-4 outline-none lg:grid-cols-2">
         <Panel title="User profile">
           <form onSubmit={onSaveProfile} className="space-y-4 p-5">
-            <Field label="Email address" hint="Email changes require verification (scheduled for a future phase)">
+            <Field label="Email address" hint="Contact your workspace owner to change sign-in email">
               {(f) => <Input {...f} value={session.user.email} disabled />}
             </Field>
             <Field label="Full name">
@@ -331,7 +332,7 @@ export function AuthenticatedSettings() {
             <form onSubmit={onSaveTenant} className="space-y-4 p-5">
               {!canManageSettings && (
                 <div role="note" className="rounded-xl bg-champagne/25 p-3 text-xs text-forest">
-                  Only roles with <code className="font-mono">settings.manage</code> (such as Owner) can modify business settings. Changes are enforced by the backend.
+                  Only business owners can update store settings.
                 </div>
               )}
               <div className="grid gap-4 sm:grid-cols-2">
@@ -386,20 +387,20 @@ export function AuthenticatedSettings() {
         <Panel title={`Your role: ${session.role.name}`}>
           <div className="space-y-3 p-5">
             <p className="text-xs text-muted">
-              Authoritative permissions granted by the backend for <strong className="text-charcoal">{session.activeTenant.name}</strong>:
+              Permissions granted for your account in <strong className="text-charcoal">{session.activeTenant.name}</strong>:
             </p>
             <div className="flex flex-wrap gap-1.5">
               {session.permissions.map((p) => (
-                <Badge key={p} tone="good" className="normal-case font-mono text-[11px]">{p}</Badge>
+                <Badge key={p} tone="good" className="normal-case text-[11px]">{formatDisplayLabel(p)}</Badge>
               ))}
             </div>
           </div>
         </Panel>
 
-        <Panel title="Workspace members">
+        <Panel title="Team members">
           {!canReadUsers ? (
             <p className="p-5 text-sm text-muted">
-              Viewing workspace members requires <code className="font-mono text-xs">users.read</code>. Employee invitations are deferred to a future phase.
+              Only store owners and managers can view team members.
             </p>
           ) : (
             <ul className="divide-y divide-line">
@@ -461,21 +462,21 @@ export function AuthenticatedSettings() {
           </ul>
         </Panel>
 
-        <Panel title="Recent security audit log">
+        <Panel title="Recent activity log">
           {!canReadAudit ? (
             <p className="p-5 text-sm text-muted">
-              Viewing audit logs requires <code className="font-mono text-xs">audit.read</code> (Owner role).
+              Activity logs are visible to store owners.
             </p>
           ) : (
             <ul className="divide-y divide-line">
-              {audits.length === 0 && <li className="p-5 text-sm text-muted">No audit events recorded yet.</li>}
+              {audits.length === 0 && <li className="p-5 text-sm text-muted">No recent activity yet.</li>}
               {audits.map((a) => (
                 <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs">
                   <div>
-                    <span className="font-mono font-semibold text-charcoal">{a.action}</span>
+                    <span className="font-medium text-charcoal">{formatDisplayLabel(a.action)}</span>
                     <span className="ml-2 text-muted">{a.actor ? a.actor.fullName : "System"} · {fmtDateTime(a.createdAt)}</span>
                   </div>
-                  <Badge tone={a.outcome === "SUCCESS" ? "good" : a.outcome === "DENIED" ? "bad" : "warn"}>{a.outcome}</Badge>
+                  <Badge tone={a.outcome === "SUCCESS" ? "good" : a.outcome === "DENIED" ? "bad" : "warn"}>{formatDisplayLabel(a.outcome)}</Badge>
                 </li>
               ))}
             </ul>

@@ -9,7 +9,17 @@ export type OrderStatus =
   | "cancelled"
   | "returned";
 export type PayMethod = "cash" | "card" | "cod" | "bank";
-export type ArtKind = "tee" | "shirt" | "hoodie" | "dress" | "trousers" | "bag" | "cap" | "shoe";
+export type ArtKind =
+  | "tee"
+  | "shirt"
+  | "hoodie"
+  | "dress"
+  | "trousers"
+  | "jacket"
+  | "bag"
+  | "cap"
+  | "shoe"
+  | "cosmetics";
 
 export interface Product {
   id: string;

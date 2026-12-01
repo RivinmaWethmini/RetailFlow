@@ -1,6 +1,6 @@
-# Velnora API (`velnora-api`) — Phases 3.1 & 3.2
+# Velnora API (`velnora-api`) — Phases 3.1–3.4
 
-NestJS 11 modular monolith backend with strict TypeScript, PostgreSQL 16 Row-Level Security (RLS), composite tenant-scoped foreign keys, Argon2id authentication, rotating HttpOnly refresh cookies, CSRF protection, global deny-by-default RBAC (4 roles / 22 permissions), append-only audit logs, Prisma ORM 6.12, Swagger/OpenAPI, structured JSON logging, rate limiting, and Helmet security headers.
+NestJS 11 modular monolith backend with strict TypeScript, PostgreSQL Row-Level Security (RLS), composite tenant-scoped foreign keys, Argon2id authentication, rotating HttpOnly refresh cookies, CSRF protection, global deny-by-default RBAC (4 roles / 22 permissions), append-only financial & audit ledgers, secure product photography pipeline, atomic POS checkout engine, cashier shifts, returns/refunds, Prisma ORM 6.12, Swagger/OpenAPI, structured JSON logging, rate limiting, and Helmet security headers.
 
 ## Quick Start
 
@@ -50,16 +50,27 @@ All endpoints except `@Public()` routes require a valid Bearer JWT access token 
 | `GET` / `POST` / `PATCH` | `/api/v1/inventory/locations` | `inventory.read` / `inventory.manage` | Store, warehouse & online fulfillment locations |
 | `GET` | `/api/v1/inventory/summary`, `/balances`, `/movements`, `/alerts`, `/reorder-recommendations`, `/export/csv` | `inventory.read` | Live balances, append-only stock ledger, low-stock alerts & reorder plan |
 | `POST` | `/api/v1/inventory/adjustments`, `/inventory/receipts` | `inventory.manage` | Row-locked (`FOR UPDATE`) stock adjustments & atomic multi-line supplier receipts |
+| `POST` / `PATCH` / `DELETE` | `/api/v1/products/:productId/images`, `/images/:imageId` | `catalog.manage` | Multi-photo upload (magic-byte, EXIF strip, 5/product), primary toggle & delete |
+| `GET` | `/api/v1/media/products/:imageId` | `catalog.read` | Private tenant-authorized image stream with `ETag` / `304` & bounded metadata cache |
+| `POST` | `/api/v1/pos/checkout` | `pos.checkout` | Atomic POS checkout (exact minor-unit math, `FOR UPDATE` locking, idempotency, split pay, Smart Discount Guard) |
+| `GET` / `POST` | `/api/v1/pos/registers`, `/pos/shifts/active`, `/pos/shifts`, `/pos/shifts/open`, `/pos/shifts/:id/cash-movements`, `/pos/shifts/:id/close` | `pos.checkout` | Cash register listing, shift open/close reconciliation & drawer cash movements |
+| `GET` / `POST` / `DELETE` | `/api/v1/pos/suspended-carts`, `/pos/suspended-carts/:id/resume` | `pos.checkout` | Hold & resume suspended carts with live price/stock revalidation |
+| `GET` | `/api/v1/orders`, `/orders/:id`, `/orders/:id/invoice`, `/orders/payments/ledger`, `/orders/dashboard/summary` | `orders.read` / `finance.read` | Paginated orders, invoices, payment ledger & timezone-aware live dashboard KPIs |
+| `POST` | `/api/v1/orders/:id/returns` | `refunds.approve` | Partial/full returns with original-snapshot refund math & `RESELLABLE` compensating restock |
+| `GET` | `/api/v1/receipts/public/:token` | Public (`SECURITY DEFINER`) | Opaque SHA-256 PII-free digital receipt lookup (`Cache-Control: no-store`) |
 | `GET` | `/api/docs` | Public | Swagger OpenAPI UI (and `/api/docs-json`) |
 
-## Testing
+## Testing, Showcase & Benchmarks
 
 ```powershell
 npm run typecheck                     # TypeScript strict check
 npm run lint                          # ESLint
-npm test                              # Unit + Auth crypto + HTTP E2E tests
-npm run test:integration              # Live PostgreSQL RLS + Auth + RBAC tests (Docker Postgres)
-npm run test:integration:local        # Self-contained PostgreSQL + 3.1->3.2 upgrade + migrations + seed + RLS/Auth/RBAC
+npm test                              # Unit + Image Security + Auth crypto + HTTP E2E tests
+npm run test:integration              # Live PostgreSQL RLS + Auth + Catalog + POS/Media tests (Docker Postgres)
+npm run test:integration:local        # Self-contained PostgreSQL + 3.1->3.4 upgrade + migrations + seed + all 4 integration suites
+npm run benchmark:local               # Bounded local load test comparing connection_limit=5 vs 10 (1/5/10/15/25 users)
+npm run showcase:populate             # Populates fictional Lanka Linen Co. showcase store via live API
+npm run showcase:reset                # Resets ONLY fictional Lanka Linen Co. showcase tenant and re-populates
 npx tsx scripts/run-fullstack-e2e.ts  # Full-stack PostgreSQL + NestJS API + Next.js Playwright E2E
 npm run build                         # Production NestJS build
 ```

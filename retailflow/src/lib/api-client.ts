@@ -229,3 +229,65 @@ export async function apiDownloadText(path: string, _retried = false): Promise<s
   }
   return res.text();
 }
+
+/** Uploads multipart FormData (e.g., product photographs) with Bearer auth and single 401 refresh retry. */
+export async function apiUploadForm<T>(path: string, formData: FormData, _retried = false): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (inMemoryAccessToken) headers["Authorization"] = `Bearer ${inMemoryAccessToken}`;
+
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE_URL}${path}`, {
+      method: "POST",
+      credentials: "include",
+      headers,
+      body: formData,
+    });
+  } catch {
+    throw new ApiError(0, "NETWORK_ERROR", "Connection lost. Please try again.");
+  }
+
+  if (res.status === 401 && !_retried) {
+    const refreshed = await refreshAuthSession();
+    if (refreshed?.accessToken) {
+      return apiUploadForm<T>(path, formData, true);
+    }
+  }
+
+  return parseResponse<T>(res);
+}
+
+/** Fetches a private tenant-authorized image blob and returns its object URL plus byte size. */
+export async function apiFetchAuthorizedBlob(
+  apiPath: string,
+  _retried = false,
+): Promise<{ url: string; sizeBytes: number } | null> {
+  const fullUrl = apiPath.startsWith("http")
+    ? apiPath
+    : apiPath.startsWith("/api/v1")
+      ? `${API_BASE_URL.replace(/\/api\/v1$/, "")}${apiPath}`
+      : `${API_BASE_URL}${apiPath}`;
+  const headers: Record<string, string> = {};
+  if (inMemoryAccessToken) headers["Authorization"] = `Bearer ${inMemoryAccessToken}`;
+
+  try {
+    const res = await fetch(fullUrl, { method: "GET", credentials: "include", headers });
+    if (res.status === 401 && !_retried) {
+      const refreshed = await refreshAuthSession();
+      if (refreshed?.accessToken) {
+        return apiFetchAuthorizedBlob(apiPath, true);
+      }
+    }
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    return { url: URL.createObjectURL(blob), sizeBytes: blob.size };
+  } catch {
+    return null;
+  }
+}
+
+/** Fetches a private tenant-authorized image blob and returns an object URL for rendering. */
+export async function apiFetchAuthorizedBlobUrl(apiPath: string, _retried = false): Promise<string | null> {
+  const result = await apiFetchAuthorizedBlob(apiPath, _retried);
+  return result?.url ?? null;
+}
