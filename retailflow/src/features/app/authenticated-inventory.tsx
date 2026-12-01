@@ -321,7 +321,8 @@ export function AuthenticatedInventoryView() {
                   <tr>
                     <th className="px-4 py-3">SKU &amp; Product</th>
                     <th className="px-4 py-3">Location</th>
-                    <th className="px-4 py-3 text-right">On hand</th>
+                    <th className="px-4 py-3 text-right">Physical</th>
+                    <th className="px-4 py-3 text-right">Reserved</th>
                     <th className="px-4 py-3 text-right">Available</th>
                     <th className="px-4 py-3 text-right">Reorder pt</th>
                     <th className="px-4 py-3 text-right">Status</th>
@@ -341,7 +342,8 @@ export function AuthenticatedInventoryView() {
                         <span className="font-mono text-muted">({b.location.code})</span>
                       </td>
                       <td className="num px-4 py-3 text-right font-semibold">{b.onHand}</td>
-                      <td className="num px-4 py-3 text-right text-muted">{b.available}</td>
+                      <td className="num px-4 py-3 text-right text-amber-800">{b.reserved}</td>
+                      <td className="num px-4 py-3 text-right font-medium text-forest">{b.available}</td>
                       <td className="num px-4 py-3 text-right text-muted">{b.reorderPoint}</td>
                       <td className="px-4 py-3 text-right">
                         <Badge tone={b.isOutOfStock ? "bad" : b.isLowStock ? "warn" : "good"}>

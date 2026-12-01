@@ -2,7 +2,13 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, Req } from "@
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import type { AuthContext, AuthenticatedRequest } from "../auth/auth.types";
 import { CurrentAuth, RequirePermissions } from "../auth/decorators/auth.decorators";
-import { CreateReturnDto, ListOrdersQueryDto } from "./dto/orders.dto";
+import {
+  CancelOrderDto,
+  CreateOnlineOrderDto,
+  CreateReturnDto,
+  ListOrdersQueryDto,
+  RecordOrderPaymentDto,
+} from "./dto/orders.dto";
 import { OrdersService } from "./orders.service";
 
 @ApiTags("Orders, Invoices & Returns")
@@ -29,6 +35,16 @@ export class OrdersController {
     return this.orders.listOrders(auth, query);
   }
 
+  @Post("online")
+  @RequirePermissions("orders.manage")
+  createOnlineOrder(
+    @CurrentAuth() auth: AuthContext,
+    @Body() dto: CreateOnlineOrderDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.orders.createOnlineOrder(auth, dto, req.requestId);
+  }
+
   @Get(":id")
   @RequirePermissions("orders.read")
   getOne(@CurrentAuth() auth: AuthContext, @Param("id", ParseUUIDPipe) id: string) {
@@ -39,6 +55,38 @@ export class OrdersController {
   @RequirePermissions("orders.read")
   getInvoice(@CurrentAuth() auth: AuthContext, @Param("id", ParseUUIDPipe) id: string) {
     return this.orders.issueInvoiceReceiptLink(auth, id);
+  }
+
+  @Post(":id/confirm")
+  @RequirePermissions("orders.manage")
+  confirmOrder(
+    @CurrentAuth() auth: AuthContext,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.orders.confirmOrder(auth, id, req.requestId);
+  }
+
+  @Post(":id/cancel")
+  @RequirePermissions("orders.manage")
+  cancelOrder(
+    @CurrentAuth() auth: AuthContext,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: CancelOrderDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.orders.cancelOrder(auth, id, dto, req.requestId);
+  }
+
+  @Post(":id/payments")
+  @RequirePermissions("orders.manage")
+  recordPayment(
+    @CurrentAuth() auth: AuthContext,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: RecordOrderPaymentDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.orders.recordOrderPayment(auth, id, dto, req.requestId);
   }
 
   @Post(":id/returns")

@@ -55,9 +55,14 @@ enum SalesChannel {
   ONLINE
   WHATSAPP
   INSTAGRAM
+  FACEBOOK
+  WEBSITE
+  PHONE
 }
 
 enum SalesOrderStatus {
+  PENDING
+  CONFIRMED
   COMPLETED
   PARTIALLY_RETURNED
   RETURNED
@@ -65,6 +70,7 @@ enum SalesOrderStatus {
 }
 
 enum PaymentStatus {
+  UNPAID
   PAID
   PARTIALLY_PAID
   REFUNDED
@@ -75,6 +81,73 @@ enum PaymentMethod {
   CASH
   CARD_TERMINAL
   BANK_TRANSFER
+  CASH_ON_DELIVERY
+  STORE_CREDIT
+}
+
+enum FulfillmentStatus {
+  UNFULFILLED
+  CONFIRMED
+  PACKED
+  PARTIALLY_SHIPPED
+  SHIPPED
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  FAILED_DELIVERY
+  RETURNED
+  CANCELLED
+}
+
+enum ShipmentStatus {
+  PACKING
+  PACKED
+  SHIPPED
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  FAILED_DELIVERY
+  RETURNED
+  CANCELLED
+}
+
+enum CodSettlementStatus {
+  NOT_APPLICABLE
+  PENDING
+  SETTLED
+  DISCREPANCY
+}
+
+enum PurchaseOrderStatus {
+  DRAFT
+  APPROVED
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
+enum SupplierInvoiceStatus {
+  UNPAID
+  PARTIALLY_PAID
+  PAID
+}
+
+enum CreditEntryType {
+  CREDIT_ISSUED
+  CREDIT_USED
+  ADJUSTMENT
+}
+
+enum LoyaltyEntryType {
+  EARNED
+  REDEEMED
+  ADJUSTMENT
+}
+
+enum NotificationSeverity {
+  INFO
+  WARNING
+  URGENT
 }
 
 enum ReturnItemCondition {
@@ -143,6 +216,25 @@ model Tenant {
   refunds                 Refund[]
   checkoutIdempotencies   CheckoutIdempotencyRecord[]
   suspendedCarts          SuspendedCart[]
+  customers               Customer[]
+  customerAddresses       CustomerAddress[]
+  couriers                Courier[]
+  shipments               Shipment[]
+  shipmentItems           ShipmentItem[]
+  shipmentEvents          ShipmentEvent[]
+  trackingTokens          TrackingToken[]
+  supplierVariantCosts    SupplierVariantCost[]
+  purchaseOrders          PurchaseOrder[]
+  purchaseOrderItems      PurchaseOrderItem[]
+  goodsReceivedNotes      GoodsReceivedNote[]
+  supplierInvoices        SupplierInvoice[]
+  supplierPayments        SupplierPayment[]
+  expenses                Expense[]
+  customerCreditEntries   CustomerCreditEntry[]
+  loyaltyLedgerEntries    LoyaltyLedgerEntry[]
+  codSettlements          CodSettlement[]
+  codSettlementItems      CodSettlementItem[]
+  businessNotifications   BusinessNotification[]
 
   @@index([status])
   @@map("tenants")
@@ -174,6 +266,16 @@ model User {
   processedReturns     SalesReturn[]
   processedRefunds     Refund[]
   suspendedCarts       SuspendedCart[]
+  packedShipments      Shipment[]            @relation("ShipmentPacker")
+  shipmentEvents       ShipmentEvent[]
+  createdPOs           PurchaseOrder[]       @relation("PoCreator")
+  approvedPOs          PurchaseOrder[]       @relation("PoApprover")
+  receivedGrns         GoodsReceivedNote[]
+  supplierPayments     SupplierPayment[]
+  expenses             Expense[]
+  creditEntries        CustomerCreditEntry[]
+  loyaltyEntries       LoyaltyLedgerEntry[]
+  codSettlements       CodSettlement[]
 
   @@index([status])
   @@map("users")
@@ -339,9 +441,13 @@ model Supplier {
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  products       Product[]
-  stockMovements StockMovement[]
+  tenant           Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  products         Product[]
+  stockMovements   StockMovement[]
+  variantCosts     SupplierVariantCost[]
+  purchaseOrders   PurchaseOrder[]
+  supplierInvoices SupplierInvoice[]
+  supplierPayments SupplierPayment[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -402,8 +508,10 @@ model ProductVariant {
   product           Product            @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Cascade)
   images            ProductImage[]
   inventoryBalances InventoryBalance[]
-  stockMovements    StockMovement[]
-  salesOrderItems   SalesOrderItem[]
+  stockMovements     StockMovement[]
+  salesOrderItems    SalesOrderItem[]
+  supplierCosts      SupplierVariantCost[]
+  purchaseOrderItems PurchaseOrderItem[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, sku])
@@ -429,8 +537,10 @@ model InventoryLocation {
   stockMovements StockMovement[]
   registers      CashRegister[]
   shifts         CashierShift[]
-  salesOrders    SalesOrder[]
-  suspendedCarts SuspendedCart[]
+  salesOrders        SalesOrder[]
+  suspendedCarts     SuspendedCart[]
+  purchaseOrders     PurchaseOrder[]
+  goodsReceivedNotes GoodsReceivedNote[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -596,45 +706,62 @@ model SalesOrder {
   locationId       String           @map("location_id") @db.Uuid
   registerId       String?          @map("register_id") @db.Uuid
   shiftId          String?          @map("shift_id") @db.Uuid
-  cashierUserId    String?          @map("cashier_user_id") @db.Uuid
-  customerName     String?          @map("customer_name") @db.VarChar(160)
-  customerPhone    String?          @map("customer_phone") @db.VarChar(40)
-  channel          SalesChannel     @default(POS)
-  status           SalesOrderStatus @default(COMPLETED)
-  paymentStatus    PaymentStatus    @default(PAID) @map("payment_status")
-  currency         String           @default("LKR") @db.VarChar(10)
-  subtotal         Decimal          @db.Decimal(12, 2)
-  discountTotal    Decimal          @default(0) @map("discount_total") @db.Decimal(12, 2)
-  taxRate          Decimal          @default(0) @map("tax_rate") @db.Decimal(5, 2)
-  taxTotal         Decimal          @default(0) @map("tax_total") @db.Decimal(12, 2)
-  grandTotal       Decimal          @map("grand_total") @db.Decimal(12, 2)
-  amountPaid       Decimal          @map("amount_paid") @db.Decimal(12, 2)
-  changeGiven      Decimal          @default(0) @map("change_given") @db.Decimal(12, 2)
-  refundedTotal    Decimal          @default(0) @map("refunded_total") @db.Decimal(12, 2)
-  costTotal        Decimal          @default(0) @map("cost_total") @db.Decimal(12, 2)
-  discountReason   String?          @map("discount_reason") @db.VarChar(300)
-  approvedByUserId String?          @map("approved_by_user_id") @db.Uuid
-  notes            String?          @db.VarChar(500)
-  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  cashierUserId           String?           @map("cashier_user_id") @db.Uuid
+  customerId              String?           @map("customer_id") @db.Uuid
+  shippingAddressId       String?           @map("shipping_address_id") @db.Uuid
+  shippingAddressSnapshot Json?             @map("shipping_address_snapshot") @db.JsonB
+  customerName            String?           @map("customer_name") @db.VarChar(160)
+  customerPhone           String?           @map("customer_phone") @db.VarChar(40)
+  channel                 SalesChannel      @default(POS)
+  status                  SalesOrderStatus  @default(COMPLETED)
+  paymentStatus           PaymentStatus     @default(PAID) @map("payment_status")
+  fulfillmentStatus       FulfillmentStatus @default(UNFULFILLED) @map("fulfillment_status")
+  currency                String            @default("LKR") @db.VarChar(10)
+  subtotal                Decimal           @db.Decimal(12, 2)
+  discountTotal           Decimal           @default(0) @map("discount_total") @db.Decimal(12, 2)
+  deliveryCharge          Decimal           @default(0) @map("delivery_charge") @db.Decimal(12, 2)
+  taxRate                 Decimal           @default(0) @map("tax_rate") @db.Decimal(5, 2)
+  taxTotal                Decimal           @default(0) @map("tax_total") @db.Decimal(12, 2)
+  grandTotal              Decimal           @map("grand_total") @db.Decimal(12, 2)
+  amountPaid              Decimal           @map("amount_paid") @db.Decimal(12, 2)
+  codAmount               Decimal           @default(0) @map("cod_amount") @db.Decimal(12, 2)
+  codCollected            Boolean           @default(false) @map("cod_collected")
+  changeGiven             Decimal           @default(0) @map("change_given") @db.Decimal(12, 2)
+  refundedTotal           Decimal           @default(0) @map("refunded_total") @db.Decimal(12, 2)
+  costTotal               Decimal           @default(0) @map("cost_total") @db.Decimal(12, 2)
+  discountReason          String?           @map("discount_reason") @db.VarChar(300)
+  approvedByUserId        String?           @map("approved_by_user_id") @db.Uuid
+  expectedDeliveryDate    DateTime?         @map("expected_delivery_date") @db.Timestamptz(6)
+  confirmedAt             DateTime?         @map("confirmed_at") @db.Timestamptz(6)
+  cancelledAt             DateTime?         @map("cancelled_at") @db.Timestamptz(6)
+  cancelReason            String?           @map("cancel_reason") @db.VarChar(400)
+  notes                   String?           @db.VarChar(500)
+  createdAt               DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  tenant        Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  location      InventoryLocation @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict)
-  register      CashRegister?     @relation(fields: [tenantId, registerId], references: [tenantId, id], onDelete: Restrict)
-  shift         CashierShift?     @relation(fields: [tenantId, shiftId], references: [tenantId, id], onDelete: Restrict)
-  cashier       User?             @relation("OrderCashier", fields: [cashierUserId], references: [id], onDelete: SetNull)
-  approvedBy    User?             @relation("OrderApprover", fields: [approvedByUserId], references: [id], onDelete: SetNull)
-  items         SalesOrderItem[]
-  payments      Payment[]
-  receiptTokens ReceiptToken[]
-  returns       SalesReturn[]
-  refunds       Refund[]
+  tenant          Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  location        InventoryLocation @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict)
+  register        CashRegister?     @relation(fields: [tenantId, registerId], references: [tenantId, id], onDelete: Restrict)
+  shift           CashierShift?     @relation(fields: [tenantId, shiftId], references: [tenantId, id], onDelete: Restrict)
+  customer        Customer?         @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  shippingAddress CustomerAddress?  @relation(fields: [tenantId, shippingAddressId], references: [tenantId, id], onDelete: Restrict)
+  cashier         User?             @relation("OrderCashier", fields: [cashierUserId], references: [id], onDelete: SetNull)
+  approvedBy      User?             @relation("OrderApprover", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+  items           SalesOrderItem[]
+  payments        Payment[]
+  receiptTokens   ReceiptToken[]
+  returns         SalesReturn[]
+  refunds         Refund[]
+  shipments       Shipment[]
+  trackingTokens  TrackingToken[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, orderNumber])
   @@unique([tenantId, invoiceNumber])
   @@index([tenantId, createdAt(sort: Desc)])
   @@index([tenantId, status])
+  @@index([tenantId, customerId])
+  @@index([tenantId, fulfillmentStatus])
   @@map("sales_orders")
 }
 
@@ -648,6 +775,8 @@ model SalesOrderItem {
   variantName      String   @map("variant_name") @db.VarChar(160)
   sku              String   @db.VarChar(80)
   quantity         Int
+  reservedQuantity Int      @default(0) @map("reserved_quantity")
+  shippedQuantity  Int      @default(0) @map("shipped_quantity")
   returnedQuantity Int      @default(0) @map("returned_quantity")
   unitPrice        Decimal  @map("unit_price") @db.Decimal(12, 2)
   unitCost         Decimal  @map("unit_cost") @db.Decimal(12, 2)
@@ -659,8 +788,9 @@ model SalesOrderItem {
 
   tenant      Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   order       SalesOrder        @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
-  variant     ProductVariant    @relation(fields: [tenantId, variantId], references: [tenantId, id], onDelete: Restrict)
-  returnItems SalesReturnItem[]
+  variant       ProductVariant    @relation(fields: [tenantId, variantId], references: [tenantId, id], onDelete: Restrict)
+  returnItems   SalesReturnItem[]
+  shipmentItems ShipmentItem[]
 
   @@unique([tenantId, id])
   @@index([tenantId, orderId])
@@ -807,4 +937,483 @@ model SuspendedCart {
   @@unique([tenantId, id])
   @@index([tenantId, expiresAt])
   @@map("suspended_carts")
+}
+
+// ============================================================================
+// Phase 3.5A — Customer CRM, Multi-Channel Online Orders & Stock Reservation
+// ============================================================================
+
+model Customer {
+  id              String   @id @default(uuid()) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  fullName        String   @map("full_name") @db.VarChar(160)
+  phone           String?  @db.VarChar(40)
+  normalizedPhone String?  @map("normalized_phone") @db.VarChar(32)
+  email           String?  @db.VarChar(255)
+  notes           String?  @db.VarChar(1000)
+  tags            String[] @default([])
+  creditBalance   Decimal  @default(0) @map("credit_balance") @db.Decimal(12, 2)
+  loyaltyPoints   Int      @default(0) @map("loyalty_points")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant         Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  addresses      CustomerAddress[]
+  orders         SalesOrder[]
+  creditEntries  CustomerCreditEntry[]
+  loyaltyEntries LoyaltyLedgerEntry[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, normalizedPhone])
+  @@index([tenantId, email])
+  @@index([tenantId, isActive, createdAt(sort: Desc)])
+  @@map("customers")
+}
+
+model CustomerAddress {
+  id            String   @id @default(uuid()) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  customerId    String   @map("customer_id") @db.Uuid
+  label         String   @default("Home") @db.VarChar(60)
+  recipientName String?  @map("recipient_name") @db.VarChar(160)
+  phone         String?  @db.VarChar(40)
+  line1         String   @db.VarChar(240)
+  line2         String?  @db.VarChar(240)
+  city          String   @db.VarChar(100)
+  district      String?  @db.VarChar(100)
+  postalCode    String?  @map("postal_code") @db.VarChar(24)
+  country       String   @default("Sri Lanka") @db.VarChar(80)
+  isDefault     Boolean  @default(false) @map("is_default")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant   Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer Customer     @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Cascade)
+  orders   SalesOrder[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, customerId])
+  @@map("customer_addresses")
+}
+
+// ============================================================================
+// Phase 3.5B — Packing, Shipping Labels, Couriers, Parcels & Public Tracking
+// ============================================================================
+
+model Courier {
+  id                  String   @id @default(uuid()) @db.Uuid
+  tenantId            String   @map("tenant_id") @db.Uuid
+  code                String   @db.VarChar(40)
+  name                String   @db.VarChar(140)
+  contactName         String?  @map("contact_name") @db.VarChar(120)
+  phone               String?  @db.VarChar(40)
+  trackingUrlTemplate String?  @map("tracking_url_template") @db.VarChar(300)
+  defaultRate         Decimal  @default(0) @map("default_rate") @db.Decimal(12, 2)
+  isActive            Boolean  @default(true) @map("is_active")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  shipments      Shipment[]
+  codSettlements CodSettlement[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, code])
+  @@index([tenantId, isActive])
+  @@map("couriers")
+}
+
+model Shipment {
+  id                     String              @id @default(uuid()) @db.Uuid
+  tenantId               String              @map("tenant_id") @db.Uuid
+  orderId                String              @map("order_id") @db.Uuid
+  courierId              String?             @map("courier_id") @db.Uuid
+  parcelNumber           String              @map("parcel_number") @db.VarChar(40)
+  trackingNumber         String?             @map("tracking_number") @db.VarChar(100)
+  status                 ShipmentStatus      @default(PACKING)
+  estimatedDeliveryStart DateTime?           @map("estimated_delivery_start") @db.Timestamptz(6)
+  estimatedDeliveryEnd   DateTime?           @map("estimated_delivery_end") @db.Timestamptz(6)
+  weightGrams            Int?                @map("weight_grams")
+  packingNotes           String?             @map("packing_notes") @db.VarChar(400)
+  packedByUserId         String?             @map("packed_by_user_id") @db.Uuid
+  packedAt               DateTime?           @map("packed_at") @db.Timestamptz(6)
+  shippedAt              DateTime?           @map("shipped_at") @db.Timestamptz(6)
+  deliveredAt            DateTime?           @map("delivered_at") @db.Timestamptz(6)
+  codAmount              Decimal             @default(0) @map("cod_amount") @db.Decimal(12, 2)
+  codSettlementStatus    CodSettlementStatus @default(NOT_APPLICABLE) @map("cod_settlement_status")
+  shippingLabelData      Json                @default("{}") @map("shipping_label_data") @db.JsonB
+  createdAt              DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  order    SalesOrder      @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
+  courier  Courier?        @relation(fields: [tenantId, courierId], references: [tenantId, id], onDelete: Restrict)
+  packedBy User?           @relation("ShipmentPacker", fields: [packedByUserId], references: [id], onDelete: SetNull)
+  items              ShipmentItem[]
+  events             ShipmentEvent[]
+  codSettlementItems CodSettlementItem[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, parcelNumber])
+  @@index([tenantId, orderId])
+  @@index([tenantId, status])
+  @@index([tenantId, trackingNumber])
+  @@map("shipments")
+}
+
+model ShipmentItem {
+  id               String    @id @default(uuid()) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  shipmentId       String    @map("shipment_id") @db.Uuid
+  orderItemId      String    @map("order_item_id") @db.Uuid
+  quantity         Int
+  verifiedQuantity Int       @default(0) @map("verified_quantity")
+  verifiedAt       DateTime? @map("verified_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant    Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  shipment  Shipment       @relation(fields: [tenantId, shipmentId], references: [tenantId, id], onDelete: Cascade)
+  orderItem SalesOrderItem @relation(fields: [tenantId, orderItemId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, shipmentId, orderItemId])
+  @@index([tenantId, shipmentId])
+  @@map("shipment_items")
+}
+
+model ShipmentEvent {
+  id            String         @id @default(uuid()) @db.Uuid
+  tenantId      String         @map("tenant_id") @db.Uuid
+  shipmentId    String         @map("shipment_id") @db.Uuid
+  status        ShipmentStatus
+  title         String         @db.VarChar(140)
+  description   String?        @db.VarChar(500)
+  locationLabel String?        @map("location_label") @db.VarChar(140)
+  occurredAt    DateTime       @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  actorUserId   String?        @map("actor_user_id") @db.Uuid
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  shipment Shipment @relation(fields: [tenantId, shipmentId], references: [tenantId, id], onDelete: Restrict)
+  actor    User?    @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, shipmentId, occurredAt(sort: Desc)])
+  @@map("shipment_events")
+}
+
+model TrackingToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  tenantId  String    @map("tenant_id") @db.Uuid
+  orderId   String    @map("order_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.VarChar(128)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+  expiresAt DateTime? @map("expires_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  order  SalesOrder @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, orderId])
+  @@map("tracking_tokens")
+}
+
+// ============================================================================
+// Phase 3.5C — Purchases, GRNs, Supplier Ledger, Expenses, Credit/Loyalty,
+// COD Settlements & Business Notifications
+// ============================================================================
+
+model SupplierVariantCost {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  supplierId   String   @map("supplier_id") @db.Uuid
+  variantId    String   @map("variant_id") @db.Uuid
+  supplierSku  String?  @map("supplier_sku") @db.VarChar(80)
+  unitCost     Decimal  @map("unit_cost") @db.Decimal(12, 2)
+  leadTimeDays Int?     @map("lead_time_days")
+  isPreferred  Boolean  @default(false) @map("is_preferred")
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant   Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  supplier Supplier       @relation(fields: [tenantId, supplierId], references: [tenantId, id], onDelete: Cascade)
+  variant  ProductVariant @relation(fields: [tenantId, variantId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, supplierId, variantId])
+  @@index([tenantId, variantId])
+  @@map("supplier_variant_costs")
+}
+
+model PurchaseOrder {
+  id               String              @id @default(uuid()) @db.Uuid
+  tenantId         String              @map("tenant_id") @db.Uuid
+  supplierId       String              @map("supplier_id") @db.Uuid
+  locationId       String              @map("location_id") @db.Uuid
+  poNumber         String              @map("po_number") @db.VarChar(40)
+  status           PurchaseOrderStatus @default(DRAFT)
+  currency         String              @default("LKR") @db.VarChar(10)
+  subtotal         Decimal             @default(0) @db.Decimal(12, 2)
+  taxTotal         Decimal             @default(0) @map("tax_total") @db.Decimal(12, 2)
+  grandTotal       Decimal             @default(0) @map("grand_total") @db.Decimal(12, 2)
+  expectedDate     DateTime?           @map("expected_date") @db.Timestamptz(6)
+  notes            String?             @db.VarChar(500)
+  createdByUserId  String?             @map("created_by_user_id") @db.Uuid
+  approvedByUserId String?             @map("approved_by_user_id") @db.Uuid
+  approvedAt       DateTime?           @map("approved_at") @db.Timestamptz(6)
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant     Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  supplier   Supplier            @relation(fields: [tenantId, supplierId], references: [tenantId, id], onDelete: Restrict)
+  location   InventoryLocation   @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict)
+  createdBy  User?               @relation("PoCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  approvedBy User?               @relation("PoApprover", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+  items      PurchaseOrderItem[]
+  grns       GoodsReceivedNote[]
+  invoices   SupplierInvoice[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, poNumber])
+  @@index([tenantId, status])
+  @@index([tenantId, supplierId])
+  @@map("purchase_orders")
+}
+
+model PurchaseOrderItem {
+  id               String   @id @default(uuid()) @db.Uuid
+  tenantId         String   @map("tenant_id") @db.Uuid
+  purchaseOrderId  String   @map("purchase_order_id") @db.Uuid
+  variantId        String   @map("variant_id") @db.Uuid
+  productName      String   @map("product_name") @db.VarChar(180)
+  variantName      String   @map("variant_name") @db.VarChar(160)
+  sku              String   @db.VarChar(80)
+  orderedQuantity  Int      @map("ordered_quantity")
+  receivedQuantity Int      @default(0) @map("received_quantity")
+  unitCost         Decimal  @map("unit_cost") @db.Decimal(12, 2)
+  lineTotal        Decimal  @map("line_total") @db.Decimal(12, 2)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  purchaseOrder PurchaseOrder  @relation(fields: [tenantId, purchaseOrderId], references: [tenantId, id], onDelete: Cascade)
+  variant       ProductVariant @relation(fields: [tenantId, variantId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, purchaseOrderId])
+  @@map("purchase_order_items")
+}
+
+model GoodsReceivedNote {
+  id               String   @id @default(uuid()) @db.Uuid
+  tenantId         String   @map("tenant_id") @db.Uuid
+  purchaseOrderId  String   @map("purchase_order_id") @db.Uuid
+  locationId       String   @map("location_id") @db.Uuid
+  grnNumber        String   @map("grn_number") @db.VarChar(40)
+  idempotencyKey   String   @map("idempotency_key") @db.VarChar(120)
+  itemsJson        Json     @default("[]") @map("items_json") @db.JsonB
+  notes            String?  @db.VarChar(500)
+  receivedByUserId String?  @map("received_by_user_id") @db.Uuid
+  receivedAt       DateTime @default(now()) @map("received_at") @db.Timestamptz(6)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant        Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  purchaseOrder PurchaseOrder     @relation(fields: [tenantId, purchaseOrderId], references: [tenantId, id], onDelete: Restrict)
+  location      InventoryLocation @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict)
+  receivedBy    User?             @relation(fields: [receivedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, grnNumber])
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, purchaseOrderId])
+  @@map("goods_received_notes")
+}
+
+model SupplierInvoice {
+  id              String                @id @default(uuid()) @db.Uuid
+  tenantId        String                @map("tenant_id") @db.Uuid
+  supplierId      String                @map("supplier_id") @db.Uuid
+  purchaseOrderId String?               @map("purchase_order_id") @db.Uuid
+  invoiceNumber   String                @map("invoice_number") @db.VarChar(60)
+  issueDate       DateTime              @default(now()) @map("issue_date") @db.Timestamptz(6)
+  dueDate         DateTime?             @map("due_date") @db.Timestamptz(6)
+  totalAmount     Decimal               @map("total_amount") @db.Decimal(12, 2)
+  paidAmount      Decimal               @default(0) @map("paid_amount") @db.Decimal(12, 2)
+  status          SupplierInvoiceStatus @default(UNPAID)
+  notes           String?               @db.VarChar(400)
+  createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant        Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  supplier      Supplier          @relation(fields: [tenantId, supplierId], references: [tenantId, id], onDelete: Restrict)
+  purchaseOrder PurchaseOrder?    @relation(fields: [tenantId, purchaseOrderId], references: [tenantId, id], onDelete: Restrict)
+  payments      SupplierPayment[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, invoiceNumber])
+  @@index([tenantId, supplierId, status])
+  @@map("supplier_invoices")
+}
+
+model SupplierPayment {
+  id                String        @id @default(uuid()) @db.Uuid
+  tenantId          String        @map("tenant_id") @db.Uuid
+  supplierId        String        @map("supplier_id") @db.Uuid
+  supplierInvoiceId String?       @map("supplier_invoice_id") @db.Uuid
+  method            PaymentMethod
+  amount            Decimal       @db.Decimal(12, 2)
+  reference         String?       @db.VarChar(120)
+  idempotencyKey    String        @map("idempotency_key") @db.VarChar(120)
+  notes             String?       @db.VarChar(400)
+  paidAt            DateTime      @default(now()) @map("paid_at") @db.Timestamptz(6)
+  recordedByUserId  String?       @map("recorded_by_user_id") @db.Uuid
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant     Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  supplier   Supplier         @relation(fields: [tenantId, supplierId], references: [tenantId, id], onDelete: Restrict)
+  invoice    SupplierInvoice? @relation(fields: [tenantId, supplierInvoiceId], references: [tenantId, id], onDelete: Restrict)
+  recordedBy User?            @relation(fields: [recordedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, supplierId, paidAt(sort: Desc)])
+  @@map("supplier_payments")
+}
+
+model Expense {
+  id                String        @id @default(uuid()) @db.Uuid
+  tenantId          String        @map("tenant_id") @db.Uuid
+  category          String        @db.VarChar(80)
+  description       String        @db.VarChar(300)
+  amount            Decimal       @db.Decimal(12, 2)
+  currency          String        @default("LKR") @db.VarChar(10)
+  expenseDate       DateTime      @default(now()) @map("expense_date") @db.Timestamptz(6)
+  paymentMethod     PaymentMethod @default(BANK_TRANSFER) @map("payment_method")
+  vendorName        String?       @map("vendor_name") @db.VarChar(160)
+  reference         String?       @db.VarChar(120)
+  receiptStorageKey String?       @map("receipt_storage_key") @db.VarChar(255)
+  receiptMimeType   String?       @map("receipt_mime_type") @db.VarChar(40)
+  receiptSizeBytes  Int?          @map("receipt_size_bytes")
+  actorUserId       String?       @map("actor_user_id") @db.Uuid
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  actor  User?  @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, expenseDate(sort: Desc)])
+  @@index([tenantId, category])
+  @@map("expenses")
+}
+
+model CustomerCreditEntry {
+  id           String          @id @default(uuid()) @db.Uuid
+  tenantId     String          @map("tenant_id") @db.Uuid
+  customerId   String          @map("customer_id") @db.Uuid
+  entryType    CreditEntryType @map("entry_type")
+  amountDelta  Decimal         @map("amount_delta") @db.Decimal(12, 2)
+  balanceAfter Decimal         @map("balance_after") @db.Decimal(12, 2)
+  reason       String          @db.VarChar(300)
+  referenceId  String?         @map("reference_id") @db.VarChar(120)
+  actorUserId  String?         @map("actor_user_id") @db.Uuid
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer Customer @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  actor    User?    @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, customerId, createdAt(sort: Desc)])
+  @@map("customer_credit_entries")
+}
+
+model LoyaltyLedgerEntry {
+  id           String           @id @default(uuid()) @db.Uuid
+  tenantId     String           @map("tenant_id") @db.Uuid
+  customerId   String           @map("customer_id") @db.Uuid
+  entryType    LoyaltyEntryType @map("entry_type")
+  pointsDelta  Int              @map("points_delta")
+  balanceAfter Int              @map("balance_after")
+  reason       String           @db.VarChar(300)
+  referenceId  String?          @map("reference_id") @db.VarChar(120)
+  actorUserId  String?          @map("actor_user_id") @db.Uuid
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer Customer @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  actor    User?    @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, customerId, createdAt(sort: Desc)])
+  @@map("loyalty_ledger_entries")
+}
+
+model CodSettlement {
+  id               String   @id @default(uuid()) @db.Uuid
+  tenantId         String   @map("tenant_id") @db.Uuid
+  courierId        String?  @map("courier_id") @db.Uuid
+  settlementNumber String   @map("settlement_number") @db.VarChar(40)
+  idempotencyKey   String   @map("idempotency_key") @db.VarChar(120)
+  expectedTotal    Decimal  @map("expected_total") @db.Decimal(12, 2)
+  settledTotal     Decimal  @map("settled_total") @db.Decimal(12, 2)
+  discrepancyTotal Decimal  @map("discrepancy_total") @db.Decimal(12, 2)
+  reference        String?  @db.VarChar(120)
+  notes            String?  @db.VarChar(400)
+  settledAt        DateTime @default(now()) @map("settled_at") @db.Timestamptz(6)
+  recordedByUserId String?  @map("recorded_by_user_id") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant     Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  courier    Courier?            @relation(fields: [tenantId, courierId], references: [tenantId, id], onDelete: Restrict)
+  recordedBy User?               @relation(fields: [recordedByUserId], references: [id], onDelete: SetNull)
+  items      CodSettlementItem[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, settlementNumber])
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, settledAt(sort: Desc)])
+  @@map("cod_settlements")
+}
+
+model CodSettlementItem {
+  id                String   @id @default(uuid()) @db.Uuid
+  tenantId          String   @map("tenant_id") @db.Uuid
+  settlementId      String   @map("settlement_id") @db.Uuid
+  shipmentId        String   @map("shipment_id") @db.Uuid
+  expectedAmount    Decimal  @map("expected_amount") @db.Decimal(12, 2)
+  settledAmount     Decimal  @map("settled_amount") @db.Decimal(12, 2)
+  discrepancyAmount Decimal  @map("discrepancy_amount") @db.Decimal(12, 2)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant     Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  settlement CodSettlement @relation(fields: [tenantId, settlementId], references: [tenantId, id], onDelete: Restrict)
+  shipment   Shipment      @relation(fields: [tenantId, shipmentId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, settlementId, shipmentId])
+  @@index([tenantId, shipmentId])
+  @@map("cod_settlement_items")
+}
+
+model BusinessNotification {
+  id           String               @id @default(uuid()) @db.Uuid
+  tenantId     String               @map("tenant_id") @db.Uuid
+  type         String               @db.VarChar(60)
+  severity     NotificationSeverity @default(INFO)
+  title        String               @db.VarChar(160)
+  message      String               @db.VarChar(500)
+  resourceType String?              @map("resource_type") @db.VarChar(60)
+  resourceId   String?              @map("resource_id") @db.VarChar(120)
+  dedupeKey    String?              @map("dedupe_key") @db.VarChar(160)
+  isRead       Boolean              @default(false) @map("is_read")
+  readAt       DateTime?            @map("read_at") @db.Timestamptz(6)
+  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, isRead, createdAt(sort: Desc)])
+  @@index([tenantId, dedupeKey])
+  @@map("business_notifications")
 }

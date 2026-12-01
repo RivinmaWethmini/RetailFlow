@@ -1,6 +1,6 @@
-# Velnora API (`velnora-api`) — Phases 3.1–3.4
+# Velnora API (`velnora-api`) — Phases 3.1–3.5
 
-NestJS 11 modular monolith backend with strict TypeScript, PostgreSQL Row-Level Security (RLS), composite tenant-scoped foreign keys, Argon2id authentication, rotating HttpOnly refresh cookies, CSRF protection, global deny-by-default RBAC (4 roles / 22 permissions), append-only financial & audit ledgers, secure product photography pipeline, atomic POS checkout engine, cashier shifts, returns/refunds, Prisma ORM 6.12, Swagger/OpenAPI, structured JSON logging, rate limiting, and Helmet security headers.
+NestJS 11 modular monolith backend with strict TypeScript, PostgreSQL Row-Level Security (RLS), composite tenant-scoped foreign keys, Argon2id authentication, rotating HttpOnly refresh cookies, CSRF protection, global deny-by-default RBAC (4 roles / 22 permissions), append-only financial & audit ledgers, secure product photography pipeline, atomic POS checkout engine, cashier shifts, returns/refunds, Customer CRM, multi-channel online orders with transaction-safe stock reservation, packing checklists & partial shipments, revocable PII-free public customer tracking (`/track/[token]`) with narrow media authorization, purchase orders/GRNs/supplier ledger, expenses with private receipt uploads, customer credit/loyalty ledgers, COD settlement & CSV courier reconciliation, courier analytics, and persistent business notifications.
 
 ## Quick Start
 
@@ -58,6 +58,14 @@ All endpoints except `@Public()` routes require a valid Bearer JWT access token 
 | `GET` | `/api/v1/orders`, `/orders/:id`, `/orders/:id/invoice`, `/orders/payments/ledger`, `/orders/dashboard/summary` | `orders.read` / `finance.read` | Paginated orders, invoices, payment ledger & timezone-aware live dashboard KPIs |
 | `POST` | `/api/v1/orders/:id/returns` | `refunds.approve` | Partial/full returns with original-snapshot refund math & `RESELLABLE` compensating restock |
 | `GET` | `/api/v1/receipts/public/:token` | Public (`SECURITY DEFINER`) | Opaque SHA-256 PII-free digital receipt lookup (`Cache-Control: no-store`) |
+| `GET` / `POST` / `PATCH` | `/api/v1/customers`, `/customers/check-duplicate`, `/customers/:id/addresses`, `/credit`, `/loyalty` | `customers.read` / `customers.manage` | Customer CRM profiles, normalized duplicate detection, addresses, purchase/return history, store credit & loyalty ledgers |
+| `POST` | `/api/v1/orders/online`, `/orders/:id/confirm`, `/orders/:id/cancel`, `/orders/:id/payments` | `orders.manage` | Multi-channel online orders, `FOR UPDATE` stock reservation/release & payment recording |
+| `GET` / `POST` / `PATCH` / `DELETE` | `/api/v1/delivery/couriers`, `/packing-queue`, `/shipments`, `/verify-scan`, `/pack`, `/dispatch`, `/events`, `/label`, `/tracking-token` | `orders.read` / `orders.manage` | Courier partners, barcode packing verification, partial shipments, stock-safe dispatch, append-only timeline & revocable tracking tokens |
+| `GET` | `/api/v1/track/:token`, `/api/v1/track/:token/media/:imageId` | Public (`SECURITY DEFINER`, throttled) | PII-free public customer tracking & narrow shipment-only product thumbnail streaming |
+| `GET` / `POST` | `/api/v1/delivery/cod/pending`, `/cod/settlements`, `/cod/reconcile-csv`, `/delivery/analytics` | `finance.read` / `finance.manage` / `orders.read` | COD settlement management, CSV courier reconciliation, delay alerts & courier performance analytics |
+| `GET` / `POST` | `/api/v1/purchases/orders`, `/orders/:id/approve`, `/orders/:id/receive`, `/invoices`, `/payments`, `/suppliers/balances` | `reports.profit` / `inventory.manage` / `finance.read` / `finance.manage` | Purchase orders, idempotent partial GRNs, supplier-specific variant costs & supplier payables ledger |
+| `GET` / `POST` / `DELETE` | `/api/v1/finance/summary`, `/finance/expenses`, `/finance/expenses/:id/receipt` | `finance.read` / `finance.manage` | Operational summary, business expenses & private tenant-authorized receipt photo uploads |
+| `GET` / `POST` | `/api/v1/notifications`, `/notifications/:id/read`, `/notifications/read-all` | `business.read` | Persistent business alerts (low stock, delayed deliveries, missing COD, overdue supplier invoices) |
 | `GET` | `/api/docs` | Public | Swagger OpenAPI UI (and `/api/docs-json`) |
 
 ## Testing, Showcase & Benchmarks
@@ -66,13 +74,13 @@ All endpoints except `@Public()` routes require a valid Bearer JWT access token 
 npm run typecheck                     # TypeScript strict check
 npm run lint                          # ESLint
 npm test                              # Unit + Image Security + Auth crypto + HTTP E2E tests
-npm run test:integration              # Live PostgreSQL RLS + Auth + Catalog + POS/Media tests (Docker Postgres)
-npm run test:integration:local        # Self-contained PostgreSQL + 3.1->3.4 upgrade + migrations + seed + all 4 integration suites
+npm run test:integration              # Live PostgreSQL RLS + Auth + Catalog + POS + CRM + Delivery + Operations tests (Docker Postgres)
+npm run test:integration:local        # Self-contained PostgreSQL + 3.1->3.5C upgrade + migrations + seed + all 7 integration suites
 npm run benchmark:local               # Bounded local load test comparing connection_limit=5 vs 10 (1/5/10/15/25 users)
-npm run showcase:populate             # Populates fictional Lanka Linen Co. showcase store via live API
+npm run showcase:populate             # Populates fictional Lanka Linen Co. showcase store (Phase 3.4 + 3.5) via live API
 npm run showcase:reset                # Resets ONLY fictional Lanka Linen Co. showcase tenant and re-populates
 npx tsx scripts/run-fullstack-e2e.ts  # Full-stack PostgreSQL + NestJS API + Next.js Playwright E2E
 npm run build                         # Production NestJS build
 ```
 
-See [../retailflow/docs/AUTHENTICATION_AND_SECURITY.md](../retailflow/docs/AUTHENTICATION_AND_SECURITY.md) for the complete security architecture, RBAC matrix, and RLS/`SECURITY DEFINER` design.
+See [../retailflow/docs/PHASE_3_5_TECHNICAL_GUIDE.md](../retailflow/docs/PHASE_3_5_TECHNICAL_GUIDE.md) and [../retailflow/docs/AUTHENTICATION_AND_SECURITY.md](../retailflow/docs/AUTHENTICATION_AND_SECURITY.md) for the complete technical & security architecture.

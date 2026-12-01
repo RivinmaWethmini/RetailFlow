@@ -511,6 +511,320 @@ async function main() {
     console.log("✔ Added 1 held cart for POS Hold/Resume demonstration");
   }
 
+  // =========================================================================
+  // Phase 3.5 Showcase Extension: Customers CRM, Couriers, Multi-Channel
+  // Online Orders, Packing/Shipping, Public Tracking, COD Settlements,
+  // Purchase Orders, Supplier Invoices & Expenses (100% real API calls)
+  // =========================================================================
+
+  // 10. Create 6 realistic fictional customers with Sri Lankan addresses
+  const existingCust = await api<{ items: Array<{ id: string; fullName: string; phone: string | null }> }>(
+    "/customers?pageSize=100",
+    token,
+  );
+  const custByName = new Map(existingCust.items.map((c) => [c.fullName.toLowerCase(), c.id]));
+
+  const showcaseCustomers = [
+    {
+      fullName: "Dilini Jayawardena",
+      phone: "+94 77 412 8890",
+      email: "dilini.j@example.lk",
+      notes: "Prefers breathable linen dresses in Sand & Ivory.",
+      address: { label: "Home", line1: "42 Horton Place", city: "Colombo 07", district: "Colombo" },
+    },
+    {
+      fullName: "Kavinda Ratnayake",
+      phone: "+94 71 298 4412",
+      email: "kavinda.r@example.lk",
+      notes: "Regular WhatsApp shopper — prefers Domex Express.",
+      address: { label: "Office", line1: "185 Galle Road", city: "Colombo 03", district: "Colombo" },
+    },
+    {
+      fullName: "Senuri Fernando",
+      phone: "+94 76 530 1184",
+      email: "senuri.f@example.lk",
+      notes: "Instagram boutique follower; gift wraps seasonal purchases.",
+      address: { label: "Home", line1: "19 Peradeniya Road", city: "Kandy", district: "Kandy" },
+    },
+    {
+      fullName: "Ashan De Silva",
+      phone: "+94 77 809 3321",
+      email: "ashan.ds@example.lk",
+      notes: "Prefers evening courier delivery after 5 PM.",
+      address: { label: "Home", line1: "64 Lighthouse Street", city: "Galle Fort", district: "Galle" },
+    },
+    {
+      fullName: "Tharushi Mendis",
+      phone: "+94 70 611 7742",
+      email: "tharushi.m@example.lk",
+      notes: "Bank transfer customer for bulk family linen orders.",
+      address: { label: "Home", line1: "12 Nawala Road", city: "Rajagiriya", district: "Colombo" },
+    },
+    {
+      fullName: "Nadeesha Perera",
+      phone: "+94 77 922 5508",
+      email: "nadeesha.p@example.lk",
+      notes: "VIP repeat buyer — eligible for early capsule previews.",
+      address: { label: "Home", line1: "88 Barnes Place", city: "Colombo 07", district: "Colombo" },
+    },
+  ];
+
+  for (const c of showcaseCustomers) {
+    if (!custByName.has(c.fullName.toLowerCase())) {
+      const created = await api<{ id: string }>("/customers", token, { method: "POST", body: c });
+      custByName.set(c.fullName.toLowerCase(), created.id);
+    }
+  }
+  console.log(`✔ Customers CRM ready (${custByName.size} profiles)`);
+
+  // Award sample store credit & loyalty points to flagship customer if not yet recorded
+  const diliniId = custByName.get("dilini jayawardena");
+  if (diliniId) {
+    const cred = await api<{ entries: unknown[] }>(`/customers/${diliniId}/credit`, token);
+    if (cred.entries.length === 0) {
+      await api(`/customers/${diliniId}/credit`, token, {
+        method: "POST",
+        body: { entryType: "CREDIT_ISSUED", amount: 2500, reason: "Seasonal VIP appreciation credit" },
+      });
+    }
+    const loy = await api<{ entries: unknown[] }>(`/customers/${diliniId}/loyalty`, token);
+    if (loy.entries.length === 0) {
+      await api(`/customers/${diliniId}/loyalty`, token, {
+        method: "POST",
+        body: { entryType: "EARNED", points: 480, reason: "Repeat boutique purchases" },
+      });
+    }
+  }
+
+  // 11. Create 2 Sri Lankan courier partners
+  const existingCouriers = await api<Array<{ id: string; code: string }>>("/delivery/couriers", token);
+  const courierByCode = new Map(existingCouriers.map((c) => [c.code, c.id]));
+  const courierBlueprints = [
+    { code: "DOMEX", name: "Domex Express", phone: "+94 11 775 9759", defaultRate: 450 },
+    { code: "PRONTO", name: "Pronto Lanka", phone: "+94 11 230 7700", defaultRate: 400 },
+  ];
+  for (const cr of courierBlueprints) {
+    if (!courierByCode.has(cr.code)) {
+      const created = await api<{ id: string }>("/delivery/couriers", token, { method: "POST", body: cr });
+      courierByCode.set(cr.code, created.id);
+    }
+  }
+  const domexId = courierByCode.get("DOMEX");
+  const prontoId = courierByCode.get("PRONTO");
+  console.log(`✔ Couriers ready (${courierByCode.size} partners)`);
+
+  // 12. Create multi-channel online orders across ALL fulfillment stages + a camera-ready tracked parcel
+  const teeM = variantBySku.get("LL-TEE-IVR-M");
+  const hoodieM = variantBySku.get("LL-HDY-FOR-M");
+  const trousers32 = variantBySku.get("LL-TRS-SND-32");
+  const toteIvr = variantBySku.get("LL-TOT-IVR-STD");
+  let showcaseTrackingPath: string | null = null;
+
+  if (dressM && teeM && hoodieM && trousers32 && toteIvr && diliniId && domexId && prontoId) {
+    // Stage A: Pending WhatsApp order awaiting confirmation
+    await api("/orders/online", token, {
+      method: "POST",
+      body: {
+        idempotencyKey: "showcase-35-pending-wa",
+        channel: "WHATSAPP",
+        locationId: mainLocationId,
+        customerId: custByName.get("ashan de silva"),
+        lines: [{ variantId: teeM.id, quantity: 2 }],
+        deliveryCharge: 450,
+        paymentMethod: "CASH_ON_DELIVERY",
+        confirmImmediately: false,
+        notes: "Awaiting customer confirmation on size M",
+      },
+    });
+
+    // Stage B: Confirmed Instagram order ready in Packing Queue
+    await api("/orders/online", token, {
+      method: "POST",
+      body: {
+        idempotencyKey: "showcase-35-confirmed-ig",
+        channel: "INSTAGRAM",
+        locationId: mainLocationId,
+        customerId: custByName.get("tharushi mendis"),
+        lines: [{ variantId: toteIvr.id, quantity: 1 }],
+        deliveryCharge: 400,
+        paymentMethod: "BANK_TRANSFER",
+        initialPaymentAmount: 4600,
+        paymentReference: "COMBANK-881204",
+        confirmImmediately: true,
+        notes: "Confirmed & ready to pack",
+      },
+    });
+
+    // Stage C: Camera-ready OUT_FOR_DELIVERY showcase order with rich multi-event timeline & real photos!
+    const trackedOrder = await api<{ orderId: string; idempotentReplay?: boolean }>("/orders/online", token, {
+      method: "POST",
+      body: {
+        idempotencyKey: "showcase-35-tracked-hero",
+        channel: "WHATSAPP",
+        locationId: mainLocationId,
+        customerId: diliniId,
+        lines: [
+          { variantId: dressM.id, quantity: 1 },
+          { variantId: toteIvr.id, quantity: 1 },
+        ],
+        deliveryCharge: 450,
+        paymentMethod: "CASH_ON_DELIVERY",
+        expectedDeliveryDate: new Date(Date.now() + 2 * 86400000).toISOString(),
+        confirmImmediately: true,
+        notes: "Priority Colombo 07 delivery — gift boxed",
+      },
+    });
+
+    const existingShipments = await api<Array<{ id: string; orderId: string }>>("/delivery/shipments", token);
+    if (!existingShipments.some((s) => s.orderId === trackedOrder.orderId)) {
+      const p1 = await api<{ id: string }>(`/delivery/orders/${trackedOrder.orderId}/shipments`, token, {
+        method: "POST",
+        body: { courierId: domexId, packingNotes: "Linen garment box + care card" },
+      });
+      await api(`/delivery/shipments/${p1.id}/pack`, token, {
+        method: "POST",
+        body: { weightGrams: 780, verifyAllItems: true },
+      });
+      const disp = await api<{ publicTrackingPath?: string }>(`/delivery/shipments/${p1.id}/dispatch`, token, {
+        method: "POST",
+        body: {
+          courierId: domexId,
+          trackingNumber: "DMX-LK-2026-88421",
+          estimatedDeliveryStart: new Date(Date.now() + 1 * 86400000).toISOString(),
+          estimatedDeliveryEnd: new Date(Date.now() + 2 * 86400000).toISOString(),
+          locationLabel: "Colombo Flagship Dispatch",
+          description: "Parcel collected by Domex Express pickup van.",
+        },
+      });
+      await api(`/delivery/shipments/${p1.id}/events`, token, {
+        method: "POST",
+        body: {
+          status: "IN_TRANSIT",
+          title: "Arrived at Colombo Central Sorting Hub",
+          locationLabel: "Colombo 10 Sorting Hub",
+          description: "Scanned and routed for Colombo 07 morning delivery.",
+        },
+      });
+      await api(`/delivery/shipments/${p1.id}/events`, token, {
+        method: "POST",
+        body: {
+          status: "OUT_FOR_DELIVERY",
+          title: "Out for delivery with courier rider",
+          locationLabel: "Colombo 07 Delivery Station",
+          description: "Your parcel is on the way today.",
+        },
+      });
+      showcaseTrackingPath = disp.publicTrackingPath ?? null;
+    } else {
+      const minted = await api<{ publicTrackingPath: string }>(
+        `/delivery/orders/${trackedOrder.orderId}/tracking-token`,
+        token,
+        { method: "POST", body: { rotate: false } },
+      );
+      showcaseTrackingPath = minted.publicTrackingPath;
+    }
+
+    // Stage D: Delivered COD order + settled COD payout
+    const deliveredCodOrder = await api<{ orderId: string; codAmount: number }>("/orders/online", token, {
+      method: "POST",
+      body: {
+        idempotencyKey: "showcase-35-delivered-cod",
+        channel: "FACEBOOK",
+        locationId: mainLocationId,
+        customerId: custByName.get("senuri fernando"),
+        lines: [{ variantId: hoodieM.id, quantity: 1 }],
+        deliveryCharge: 400,
+        paymentMethod: "CASH_ON_DELIVERY",
+        confirmImmediately: true,
+      },
+    });
+    if (!existingShipments.some((s) => s.orderId === deliveredCodOrder.orderId)) {
+      const p2 = await api<{ id: string }>(`/delivery/orders/${deliveredCodOrder.orderId}/shipments`, token, {
+        method: "POST",
+        body: { courierId: prontoId },
+      });
+      await api(`/delivery/shipments/${p2.id}/pack`, token, { method: "POST", body: { verifyAllItems: true } });
+      await api(`/delivery/shipments/${p2.id}/dispatch`, token, {
+        method: "POST",
+        body: { courierId: prontoId, trackingNumber: "PRN-LK-2026-44109", locationLabel: "Colombo Dispatch" },
+      });
+      await api(`/delivery/shipments/${p2.id}/events`, token, {
+        method: "POST",
+        body: { status: "DELIVERED", title: "Delivered & COD collected", locationLabel: "Kandy City Hub" },
+      });
+      await api("/delivery/cod/settlements", token, {
+        method: "POST",
+        body: {
+          idempotencyKey: "showcase-35-cod-settle-1",
+          courierId: prontoId,
+          reference: "PRONTO-WEEKLY-BATCH-01",
+          items: [{ shipmentId: p2.id, settledAmount: deliveredCodOrder.codAmount }],
+        },
+      });
+    }
+    console.log("✔ Multi-channel online orders, shipments, tracking timeline & COD settlement synced");
+  }
+
+  // 13. Purchase Order + Partial GRN + Supplier Invoice & Payment + Business Expenses
+  const existingPos = await api<Array<{ id: string }>>("/purchases/orders", token);
+  const supKwm = supByCode.get("SUP-KWM");
+  if (existingPos.length === 0 && supKwm && trousers32) {
+    const po = await api<{ id: string; items: Array<{ id: string }> }>("/purchases/orders", token, {
+      method: "POST",
+      body: {
+        supplierId: supKwm.id,
+        locationId: mainLocationId,
+        approveImmediately: true,
+        notes: "Holiday linen restock batch",
+        items: [{ variantId: trousers32.id, orderedQuantity: 20, unitCost: 4100 }],
+      },
+    });
+    await api(`/purchases/orders/${po.id}/receive`, token, {
+      method: "POST",
+      body: {
+        idempotencyKey: "showcase-35-grn-1",
+        notes: "First shipment of 12 pairs received in good condition",
+        items: [{ purchaseOrderItemId: po.items[0]!.id, quantity: 12, unitCost: 4100 }],
+      },
+    });
+    const supInv = await api<{ id: string }>("/purchases/invoices", token, {
+      method: "POST",
+      body: {
+        supplierId: supKwm.id,
+        purchaseOrderId: po.id,
+        invoiceNumber: "KWM-2026-0881",
+        totalAmount: 82000,
+        dueDate: new Date(Date.now() + 14 * 86400000).toISOString(),
+      },
+    });
+    await api("/purchases/payments", token, {
+      method: "POST",
+      body: {
+        supplierId: supKwm.id,
+        supplierInvoiceId: supInv.id,
+        method: "BANK_TRANSFER",
+        amount: 45000,
+        idempotencyKey: "showcase-35-sup-pay-1",
+        reference: "CEFTS-KWM-01",
+      },
+    });
+    console.log("✔ Purchase order, partial GRN, supplier invoice & partial payment synced");
+  }
+
+  const existingExps = await api<{ items: unknown[] }>("/finance/expenses", token);
+  if (existingExps.items.length === 0) {
+    const sampleExpenses = [
+      { category: "Rent & Store Lease", description: "Colombo 07 Flagship monthly lease", amount: 145000, vendorName: "Horton Properties" },
+      { category: "Packaging & Labels", description: "Custom linen garment boxes & ribbon", amount: 18500, vendorName: "Ceylon Pack Co." },
+      { category: "Utilities & Internet", description: "Store electricity & fibre broadband", amount: 14200, vendorName: "SLT / CEB" },
+      { category: "Marketing & Photography", description: "Capsule lookbook studio lighting rental", amount: 22000, vendorName: "Colombo Studio Loft" },
+    ];
+    for (const ex of sampleExpenses) {
+      await api("/finance/expenses", token, { method: "POST", body: ex });
+    }
+    console.log(`✔ ${sampleExpenses.length} business expenses recorded`);
+  }
+
   const dash = await api<{
     currency: string;
     todaySales: number;
@@ -524,15 +838,18 @@ async function main() {
   console.log("\n========================================================");
   console.log("  VELNORA SHOWCASE STORE READY FOR LINKEDIN VIDEO");
   console.log("========================================================");
-  console.log(`  Store:       Lanka Linen Co. (${dash.currency})`);
-  console.log(`  Products:    ${dash.totalProducts} with real studio photos`);
-  console.log(`  Orders:      ${dash.todayOrders} today`);
-  console.log(`  Today Sales: ${dash.currency} ${dash.todaySales.toLocaleString()}`);
-  console.log(`  Net Sales:   ${dash.currency} ${dash.netSales.toLocaleString()}`);
+  console.log(`  Store:        Lanka Linen Co. (${dash.currency})`);
+  console.log(`  Products:     ${dash.totalProducts} with real studio photos`);
+  console.log(`  Orders:       ${dash.todayOrders} today`);
+  console.log(`  Today Sales:  ${dash.currency} ${dash.todaySales.toLocaleString()}`);
+  console.log(`  Net Sales:    ${dash.currency} ${dash.netSales.toLocaleString()}`);
   if (dash.estimatedGrossProfit !== undefined) {
-    console.log(`  Est. Profit: ${dash.currency} ${dash.estimatedGrossProfit.toLocaleString()}`);
+    console.log(`  Est. Profit:  ${dash.currency} ${dash.estimatedGrossProfit.toLocaleString()}`);
   }
-  console.log(`  Low Stock:   ${dash.lowStockCount} variant(s) flagged`);
+  console.log(`  Low Stock:    ${dash.lowStockCount} variant(s) flagged`);
+  if (showcaseTrackingPath) {
+    console.log(`  Public Track: http://localhost:3000${showcaseTrackingPath}`);
+  }
   console.log("========================================================\n");
 }
 

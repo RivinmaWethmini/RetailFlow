@@ -68,9 +68,39 @@ async function main() {
         ),
         "utf8",
       );
+      const m35a = fs.readFileSync(
+        path.join(
+          process.cwd(),
+          "prisma",
+          "migrations",
+          "20261201140000_phase_3_5a_crm_online_orders",
+          "migration.sql",
+        ),
+        "utf8",
+      );
+      const m35b = fs.readFileSync(
+        path.join(
+          process.cwd(),
+          "prisma",
+          "migrations",
+          "20261201150000_phase_3_5b_packing_shipping_tracking",
+          "migration.sql",
+        ),
+        "utf8",
+      );
+      const m35c = fs.readFileSync(
+        path.join(
+          process.cwd(),
+          "prisma",
+          "migrations",
+          "20261201160000_phase_3_5c_operations_cod_finance",
+          "migration.sql",
+        ),
+        "utf8",
+      );
       await upgradeClient.query(initSql);
       await upgradeClient.query(m31);
-      // Seed pre-existing Phase 3.1 tenant & user records before applying Phase 3.2 + 3.3 + 3.4 migrations
+      // Seed pre-existing Phase 3.1 tenant & user records before applying Phase 3.2 - 3.5C migrations
       await upgradeClient.query(`
         INSERT INTO tenants (id, slug, name, currency, locale, status, created_at, updated_at)
         VALUES ('99999999-9999-4999-8999-999999999991', 'legacy-shop', 'Legacy Phase 3.1 Shop', 'LKR', 'en-LK', 'ACTIVE', NOW(), NOW());
@@ -80,6 +110,9 @@ async function main() {
       await upgradeClient.query(m32);
       await upgradeClient.query(m33);
       await upgradeClient.query(m34);
+      await upgradeClient.query(m35a);
+      await upgradeClient.query(m35b);
+      await upgradeClient.query(m35c);
       const tRow = await upgradeClient.query(
         `SELECT slug, category, country, timezone, tax_rate, invoice_prefix FROM tenants WHERE id = '99999999-9999-4999-8999-999999999991'`,
       );
@@ -131,9 +164,9 @@ async function main() {
     execSync("npx tsx prisma/seed.ts", { stdio: "inherit", env });
     execSync("npx tsx prisma/seed.ts", { stdio: "inherit", env });
 
-    console.log("\n=== 4. Running live PostgreSQL RLS + Auth + RBAC + Catalog/Inventory integration suites ===");
+    console.log("\n=== 4. Running ALL 7 live PostgreSQL RLS + Phase 3.2-3.5C integration suites ===");
     execSync(
-      "npx jest --config jest.config.cjs --runInBand test/tenant-isolation.integration-spec.ts test/auth-rbac.integration-spec.ts test/catalog-inventory.integration-spec.ts test/pos-sales-media.integration-spec.ts",
+      "npx jest --config jest.config.cjs --runInBand test/tenant-isolation.integration-spec.ts test/auth-rbac.integration-spec.ts test/catalog-inventory.integration-spec.ts test/pos-sales-media.integration-spec.ts test/crm-online-orders.integration-spec.ts test/delivery-tracking.integration-spec.ts test/operations-cod-finance.integration-spec.ts",
       { stdio: "inherit", env },
     );
   } finally {

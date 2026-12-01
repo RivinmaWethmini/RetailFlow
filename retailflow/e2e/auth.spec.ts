@@ -110,9 +110,8 @@ test.describe("Phase 3.2 – 3.4 Authenticated Business Mode E2E (Live API + Pos
     await expect(page).toHaveURL(/\/app$/);
     await expect(page.getByText(/Estimated gross profit/i)).toHaveCount(0);
 
-    await page.goto("/app/expenses", { waitUntil: "networkidle" });
-    await expect(page.getByText(/Permission required/i)).toBeVisible();
-    await expect(page.getByText(/Access restricted/i)).toBeVisible();
+    await page.goto("/app/expenses", { waitUntil: "domcontentloaded" });
+    await expect(page.getByText(/don't have permission to view business expenses/i)).toBeVisible({ timeout: 10_000 });
 
     // Verify authenticated mobile viewport (390px) has zero horizontal overflow
     await page.setViewportSize({ width: 390, height: 844 });
@@ -239,5 +238,89 @@ test.describe("Phase 3.2 – 3.4 Authenticated Business Mode E2E (Live API + Pos
     await page.goto("/app/inventory", { waitUntil: "networkidle" });
     await expect(page.getByText(/Stock Balances/i)).toBeVisible({ timeout: 10_000 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
+  });
+
+  test("Phase 3.5 full workflow: Customers CRM, online order, packing & dispatch, SHEIN-inspired public tracking (desktop + mobile), purchases, expenses & notifications", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/login", { waitUntil: "domcontentloaded" });
+    await page.getByLabel("Email address").fill("nimali@lankalinen.example");
+    await page.getByLabel("Password", { exact: true }).fill("VelnoraDev#2026");
+    await page.getByRole("button", { name: /Sign in/i }).click();
+    await expect(page).toHaveURL(/\/app$/);
+
+    // 1. Customers CRM — create customer with private PII + delivery address
+    await page.getByRole("link", { name: /^Customers$/i }).first().click();
+    await expect(page.getByRole("button", { name: /Add customer/i })).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: /Add customer/i }).click();
+    await page.getByLabel(/Full name/i).fill("E2E Tracked Customer");
+    await page.getByLabel(/Phone number/i).fill("+94 77 321 7766");
+    await page.getByLabel(/Email address/i).fill("e2e-track@example.lk");
+    await page.getByLabel(/Street address/i).fill("77 PRIVATE_E2E_LANE");
+    await page.getByLabel(/^City$/i).fill("Colombo 07");
+    await page.getByRole("button", { name: /Create customer/i }).click();
+    await expect(page.getByRole("dialog")).toBeHidden({ timeout: 10_000 });
+    await expect(page.getByText("E2E Tracked Customer").first()).toBeVisible();
+
+    // 2. Create Online Order (WhatsApp COD, confirmed immediately -> reserves stock)
+    await page.getByRole("link", { name: /^Orders$/i }).first().click();
+    await expect(page.getByRole("button", { name: /New online order/i })).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: /New online order/i }).click();
+    await page.getByLabel(/Customer profile/i).selectOption({ label: "E2E Tracked Customer (+94 77 321 7766)" });
+    // Pick first available product variant card inside modal
+    const productPickBtn = page.getByRole("dialog").locator("button").filter({ hasText: /avail/i }).first();
+    await expect(productPickBtn).toBeVisible({ timeout: 10_000 });
+    await productPickBtn.click();
+    await page.getByRole("button", { name: /^Create order$/i }).click();
+    await expect(page.getByRole("dialog")).toBeHidden({ timeout: 10_000 });
+    await expect(page.getByText("E2E Tracked Customer").first()).toBeVisible();
+
+    // 3. Delivery Operations — add courier, create parcel, confirm packed, dispatch & open public tracking link
+    await page.getByRole("link", { name: /^Delivery$/i }).first().click();
+    await expect(page.getByRole("tab", { name: /Packing queue/i })).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: /Create parcel/i }).first().click();
+    await expect(page.getByRole("button", { name: /Verify & pack/i }).first()).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: /Verify & pack/i }).first().click();
+    await page.getByRole("button", { name: /Confirm packed/i }).click();
+    await expect(page.getByRole("dialog")).toBeHidden({ timeout: 10_000 });
+
+    await page.getByRole("button", { name: /^Dispatch$/i }).first().click();
+    await page.getByLabel(/Tracking number/i).fill("DMX-E2E-99881");
+    await page.getByRole("button", { name: /Confirm dispatch/i }).click();
+
+    // Share Tracking Link modal opens automatically on dispatch!
+    const previewLink = page.getByRole("link", { name: /Preview page/i });
+    await expect(previewLink).toBeVisible({ timeout: 15_000 });
+    const trackingHref = await previewLink.getAttribute("href");
+    expect(trackingHref).toMatch(/\/track\//);
+    await page.keyboard.press("Escape");
+
+    // 4. Verify Purchases, Expenses & Notifications pages load cleanly with zero developer jargon
+    await page.getByRole("link", { name: /^Purchases$/i }).first().click();
+    await expect(page.getByText(/Purchase orders/i).first()).toBeVisible({ timeout: 15_000 });
+
+    await page.getByRole("link", { name: /^Expenses$/i }).first().click();
+    await expect(page.getByText(/Recorded expenses/i).first()).toBeVisible({ timeout: 15_000 });
+
+    await page.getByRole("link", { name: /^Notifications$/i }).first().click();
+    await expect(page.getByText(/Business alerts/i).first()).toBeVisible({ timeout: 15_000 });
+
+    // 5. Public Customer Tracking Page (/track/[token]) — Desktop 1440px & Mobile 390px + STRICT ZERO PII!
+    await page.goto(trackingHref!, { waitUntil: "domcontentloaded" });
+    await expect(page.getByText("DMX-E2E-99881", { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Shipment updates/i)).toBeVisible();
+    const trackText = await page.locator("body").innerText();
+    expect(trackText).toContain("Lanka Linen Co.");
+    expect(trackText).not.toContain("E2E Tracked Customer");
+    expect(trackText).not.toContain("PRIVATE_E2E_LANE");
+    expect(trackText).not.toContain("321 7766");
+    expect(trackText).not.toContain("e2e-track@example.lk");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "public-tracking-desktop-1440.png"), fullPage: true });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByText("DMX-E2E-99881", { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "public-tracking-mobile-390.png"), fullPage: true });
   });
 });

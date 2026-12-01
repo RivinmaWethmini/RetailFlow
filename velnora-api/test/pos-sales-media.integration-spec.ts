@@ -375,4 +375,92 @@ describe("Phase 3.4 Media Upload, Production POS, Idempotency, Concurrency, Retu
       .expect(200);
     expect(bals.body.data[0].onHand).toBe(0);
   });
+
+  it("excludes returned-item COGS proportionally from dashboard gross profit (Phase 3.4 regression)", async () => {
+    const ownerB = await tokenFor("dilani@kandycraft.example");
+
+    const beforeDash = await request(app.getHttpServer())
+      .get("/api/v1/orders/dashboard/summary")
+      .set("Authorization", `Bearer ${ownerB}`)
+      .expect(200);
+    const baselineProfit = Number(beforeDash.body.data.estimatedGrossProfit);
+
+    const prod = await request(app.getHttpServer())
+      .post("/api/v1/products")
+      .set("Authorization", `Bearer ${ownerB}`)
+      .send({
+        name: "COGS Regression Pack",
+        variants: [
+          {
+            sku: "SG-COGS-REG-01",
+            name: "Standard",
+            costPrice: 1000,
+            sellingPrice: 2500,
+            initialStock: 5,
+          },
+        ],
+      })
+      .expect(201);
+    const variantId = prod.body.data.variants[0].id as string;
+
+    const locs = await request(app.getHttpServer())
+      .get("/api/v1/inventory/locations")
+      .set("Authorization", `Bearer ${ownerB}`)
+      .expect(200);
+    const locId = locs.body.data[0].id as string;
+
+    // Sell 2 units -> Revenue = 5000, COGS = 2000, Gross Profit delta = +3000
+    const sale = await request(app.getHttpServer())
+      .post("/api/v1/pos/checkout")
+      .set("Authorization", `Bearer ${ownerB}`)
+      .send({
+        idempotencyKey: "cogs-regression-sale-1",
+        locationId: locId,
+        lines: [{ variantId, quantity: 2 }],
+        payments: [{ method: "CASH", amount: 5000 }],
+      })
+      .expect(201);
+    const orderId = sale.body.data.orderId as string;
+    const orderItemId = sale.body.data.items[0].id as string;
+
+    const afterSaleDash = await request(app.getHttpServer())
+      .get("/api/v1/orders/dashboard/summary")
+      .set("Authorization", `Bearer ${ownerB}`)
+      .expect(200);
+    expect(Number(afterSaleDash.body.data.estimatedGrossProfit)).toBeCloseTo(baselineProfit + 3000, 2);
+
+    // Return 1 of 2 units -> Net Revenue = 2500, Net COGS = 1000, Gross Profit delta = +1500
+    await request(app.getHttpServer())
+      .post(`/api/v1/orders/${orderId}/returns`)
+      .set("Authorization", `Bearer ${ownerB}`)
+      .send({
+        reason: "Partial COGS test",
+        refundMethod: "CASH",
+        items: [{ orderItemId, quantity: 1, condition: "RESELLABLE" }],
+      })
+      .expect(201);
+
+    const afterPartialDash = await request(app.getHttpServer())
+      .get("/api/v1/orders/dashboard/summary")
+      .set("Authorization", `Bearer ${ownerB}`)
+      .expect(200);
+    expect(Number(afterPartialDash.body.data.estimatedGrossProfit)).toBeCloseTo(baselineProfit + 1500, 2);
+
+    // Return remaining 1 unit -> Net Revenue = 0, Net COGS = 0, Gross Profit delta = 0 (back to baseline!)
+    await request(app.getHttpServer())
+      .post(`/api/v1/orders/${orderId}/returns`)
+      .set("Authorization", `Bearer ${ownerB}`)
+      .send({
+        reason: "Full return COGS test",
+        refundMethod: "CASH",
+        items: [{ orderItemId, quantity: 1, condition: "RESELLABLE" }],
+      })
+      .expect(201);
+
+    const afterFullDash = await request(app.getHttpServer())
+      .get("/api/v1/orders/dashboard/summary")
+      .set("Authorization", `Bearer ${ownerB}`)
+      .expect(200);
+    expect(Number(afterFullDash.body.data.estimatedGrossProfit)).toBeCloseTo(baselineProfit, 2);
+  });
 });

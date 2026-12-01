@@ -106,18 +106,26 @@ export interface OrderListItem {
   channel: string;
   status: string;
   paymentStatus: string;
+  fulfillmentStatus: string;
   paymentMethod: string;
   currency: string;
+  customerId: string | null;
   customerName: string | null;
+  customerPhone: string | null;
   cashierName: string | null;
   locationName: string;
   itemCount: number;
   returnCount: number;
   subtotal: number;
   discountTotal: number;
+  deliveryCharge: number;
   taxTotal: number;
   grandTotal: number;
+  amountPaid: number;
+  codAmount: number;
+  codCollected: boolean;
   refundedTotal: number;
+  expectedDeliveryDate: string | null;
   costTotal?: number;
   estimatedProfit?: number;
   createdAt: string;
@@ -130,6 +138,7 @@ export interface OrderDetailRecord {
   channel: string;
   status: string;
   paymentStatus: string;
+  fulfillmentStatus: string;
   currency: string;
   business: {
     name: string;
@@ -139,28 +148,51 @@ export interface OrderDetailRecord {
   };
   location: { id: string; code: string; name: string };
   cashierName: string | null;
+  customerId: string | null;
   customerName: string | null;
   customerPhone: string | null;
+  shippingAddressSnapshot: {
+    label?: string | null;
+    recipientName?: string | null;
+    phone?: string | null;
+    line1: string;
+    line2?: string | null;
+    city: string;
+    district?: string | null;
+    postalCode?: string | null;
+    country?: string | null;
+  } | null;
   subtotal: number;
   discountTotal: number;
+  deliveryCharge: number;
   taxRate: number;
   taxTotal: number;
   grandTotal: number;
   amountPaid: number;
+  balanceDue: number;
+  codAmount: number;
+  codCollected: boolean;
   changeGiven: number;
   refundedTotal: number;
   costTotal?: number;
+  expectedDeliveryDate: string | null;
+  confirmedAt: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
   notes: string | null;
   createdAt: string;
   receiptToken?: string;
   publicReceiptPath?: string;
   items: Array<{
     id: string;
+    productId: string;
     variantId: string;
     sku: string;
     productName: string;
     variantName: string;
     quantity: number;
+    reservedQuantity: number;
+    shippedQuantity: number;
     returnedQuantity: number;
     returnableQuantity: number;
     unitPrice: number;
@@ -372,10 +404,20 @@ export const posApi = {
 
   // Orders, Invoices, Returns, Payments & Dashboard
   getDashboardSummary: () => apiRequest<DashboardSummary>("/orders/dashboard/summary"),
-  listOrders: (params?: { search?: string; status?: string; paymentMethod?: string; page?: number; pageSize?: number }) => {
+  listOrders: (params?: {
+    search?: string;
+    status?: string;
+    fulfillmentStatus?: string;
+    channel?: string;
+    paymentMethod?: string;
+    page?: number;
+    pageSize?: number;
+  }) => {
     const qs = new URLSearchParams();
     if (params?.search) qs.set("search", params.search);
     if (params?.status) qs.set("status", params.status);
+    if (params?.fulfillmentStatus) qs.set("fulfillmentStatus", params.fulfillmentStatus);
+    if (params?.channel) qs.set("channel", params.channel);
     if (params?.paymentMethod) qs.set("paymentMethod", params.paymentMethod);
     if (params?.page) qs.set("page", String(params.page));
     if (params?.pageSize) qs.set("pageSize", String(params.pageSize));

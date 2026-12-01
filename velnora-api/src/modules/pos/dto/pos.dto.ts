@@ -126,6 +126,10 @@ export class CheckoutDto {
   channel?: SalesChannel;
 
   @IsOptional()
+  @IsUUID()
+  customerId?: string;
+
+  @IsOptional()
   @IsString()
   @MaxLength(160)
   customerName?: string;
@@ -175,6 +179,10 @@ export class SuspendCartDto {
   @MaxLength(120)
   @Transform(({ value }) => (typeof value === "string" ? value.trim() : value))
   label!: string;
+
+  @IsOptional()
+  @IsUUID()
+  customerId?: string;
 
   @IsOptional()
   @IsString()

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { WorkspaceModulePlaceholder } from "@/features/app/workspace-views";
+import { AuthenticatedDeliveryView } from "@/features/app/authenticated-delivery";
 
-export const metadata: Metadata = { title: "Delivery" };
+export const metadata: Metadata = { title: "Delivery & fulfillment" };
 export default function AppDeliveryPage() {
-  return <WorkspaceModulePlaceholder title="Delivery" description="Track courier dispatches, delivery statuses, and cash-on-delivery settlements." requiredPermission="orders.read" demoPath="/demo/app/delivery" />;
+  return <AuthenticatedDeliveryView />;
 }

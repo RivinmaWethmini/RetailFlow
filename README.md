@@ -1,9 +1,8 @@
 # Velnora — Intelligent Business Suite
 
-> **Clarity in every business decision.**  
-> *Every sale, every customer, every decision — connected.*
+> **Clarity in every business decision.**
 
-Velnora is a premium intelligent business management platform combining an editorial, mobile-first Next.js web/PWA storefront & connected retail operations suite (**Phases 1–2 + 3.0 Rebrand**) with a secure multi-tenant NestJS 11 + PostgreSQL Row-Level Security (RLS) backend (**Phases 3.1–3.4**: Foundation, Auth & RBAC, Product Catalog/Inventory/Suppliers, Product Photography, Production POS, Orders, Invoices, Payments, Returns & Live Business Dashboard).
+Velnora is a premium intelligent business management platform combining an editorial, mobile-first Next.js web/PWA storefront & connected retail operations suite (**Phases 1–2 + 3.0 Rebrand**) with a secure multi-tenant NestJS 11 + PostgreSQL Row-Level Security (RLS) backend (**Phases 3.1–3.5**: Foundation, Auth & RBAC, Product Catalog/Inventory/Suppliers, Product Photography, Production POS, Orders, Invoices, Payments, Returns, Customer CRM, Multi-Channel Online Orders & Stock Reservation, Packing/Shipping & Public Customer Tracking `/track/[token]`, Purchases/GRNs/Supplier Ledger, Expenses & Private Receipts, Customer Credit/Loyalty, COD Settlement & CSV Reconciliation, Courier Analytics & Business Notifications).
 
 ---
 

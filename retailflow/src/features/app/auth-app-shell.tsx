@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Bell,
   Building2,
   ChevronsLeft,
   ChevronsRight,
@@ -15,10 +16,14 @@ import {
   Menu,
   MoreHorizontal,
   Package,
+  Receipt,
   Settings,
   ShieldCheck,
+  ShoppingBag,
   ShoppingCart,
   Store,
+  Truck,
+  Users,
   Warehouse,
 } from "lucide-react";
 import { Mark, Wordmark } from "@/components/ui/wordmark";
@@ -35,10 +40,15 @@ export const AUTH_NAV = [
   { href: "/app/pos", label: "Point of sale", icon: ShoppingCart },
   { href: "/app/products", label: "Products", icon: Package },
   { href: "/app/inventory", label: "Inventory", icon: Warehouse },
+  { href: "/app/customers", label: "Customers", icon: Users },
   { href: "/app/orders", label: "Orders", icon: ClipboardList },
+  { href: "/app/delivery", label: "Delivery", icon: Truck },
+  { href: "/app/purchases", label: "Purchases", icon: ShoppingBag },
   { href: "/app/invoices", label: "Invoices", icon: FileText },
   { href: "/app/payments", label: "Payments", icon: CreditCard },
+  { href: "/app/expenses", label: "Expenses", icon: Receipt },
   { href: "/app/suppliers", label: "Suppliers", icon: Store },
+  { href: "/app/notifications", label: "Notifications", icon: Bell },
   { href: "/app/settings", label: "Settings", icon: Settings },
 ] as const;
 

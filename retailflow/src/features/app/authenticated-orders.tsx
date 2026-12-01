@@ -3,13 +3,16 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  CheckCircle2,
   CreditCard,
   FileText,
+  Plus,
   Receipt,
   RotateCcw,
   Search,
   ShoppingBag,
   Wallet,
+  XCircle,
 } from "lucide-react";
 import { LiveReceiptDocument, type PrintableReceiptData } from "@/components/live-receipt-document";
 import { Badge, Field, Input, Panel, Select } from "@/components/ui/kit";
@@ -20,6 +23,8 @@ import { useAuth } from "@/features/auth/auth-context";
 import { formatDisplayLabel, friendlyErrorMessage } from "@/lib/labels";
 import { fmtDateTime } from "@/lib/utils";
 import { Kpi } from "./common";
+import { NewOnlineOrderDialog } from "./new-online-order-dialog";
+import { operationsApi } from "./operations-api";
 import {
   posApi,
   type OrderDetailRecord,
@@ -35,16 +40,25 @@ function fmtMoney(currency: string, amount: number): string {
 function statusTone(status: string): "good" | "warn" | "bad" | "neutral" {
   switch (status) {
     case "COMPLETED":
+    case "DELIVERED":
+    case "CONFIRMED":
     case "PAID":
     case "OPEN":
       return "good";
     case "PARTIALLY_RETURNED":
     case "PARTIALLY_REFUNDED":
+    case "PARTIALLY_PAID":
     case "PENDING":
+    case "UNPAID":
+    case "PACKED":
+    case "SHIPPED":
+    case "IN_TRANSIT":
+    case "OUT_FOR_DELIVERY":
       return "warn";
     case "RETURNED":
     case "REFUNDED":
     case "CANCELLED":
+    case "FAILED_DELIVERY":
     case "VOIDED":
       return "bad";
     default:
@@ -93,6 +107,7 @@ function orderToPrintable(order: OrderDetailRecord): PrintableReceiptData {
 /* ===================================================================== Orders */
 export function AuthenticatedOrdersView({ invoiceFocus = false }: { invoiceFocus?: boolean }) {
   const { session, hasPermission } = useAuth();
+  const canManageOrders = hasPermission("orders.manage");
   const canRefund = hasPermission("refunds.approve");
   const canSeeProfit = hasPermission("reports.profit");
 
@@ -103,11 +118,20 @@ export function AuthenticatedOrdersView({ invoiceFocus = false }: { invoiceFocus
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [channelFilter, setChannelFilter] = useState("");
   const [paymentFilter, setPaymentFilter] = useState("");
+  const [showNewOnline, setShowNewOnline] = useState(false);
 
   const [selectedOrder, setSelectedOrder] = useState<OrderDetailRecord | null>(null);
   const [invoiceMode, setInvoiceMode] = useState<"thermal" | "a4">(invoiceFocus ? "a4" : "thermal");
   const [showReceiptModal, setShowReceiptModal] = useState(false);
+
+  // Payment recording / cancel modal state
+  const [showPayModal, setShowPayModal] = useState(false);
+  const [payMethod, setPayMethod] = useState<"BANK_TRANSFER" | "CASH" | "CARD_TERMINAL" | "CASH_ON_DELIVERY">("BANK_TRANSFER");
+  const [payAmount, setPayAmount] = useState("");
+  const [payRef, setPayRef] = useState("");
+  const [submittingAction, setSubmittingAction] = useState(false);
 
   // Return modal state
   const [showReturnModal, setShowReturnModal] = useState(false);
@@ -124,7 +148,7 @@ export function AuthenticatedOrdersView({ invoiceFocus = false }: { invoiceFocus
     setOrigin(window.location.origin);
   }, []);
 
-  const loadOrders = useCallback(async (p: number, q: string, st: string, pm: string) => {
+  const loadOrders = useCallback(async (p: number, q: string, st: string, pm: string, ch = "") => {
     setLoading(true);
     try {
       const res = await posApi.listOrders({
@@ -132,6 +156,7 @@ export function AuthenticatedOrdersView({ invoiceFocus = false }: { invoiceFocus
         pageSize: 20,
         search: q.trim() || undefined,
         status: st || undefined,
+        channel: ch || undefined,
         paymentMethod: pm || undefined,
       });
       setOrders(res.items);
@@ -146,8 +171,70 @@ export function AuthenticatedOrdersView({ invoiceFocus = false }: { invoiceFocus
   }, []);
 
   useEffect(() => {
-    if (tenantId) void loadOrders(1, "", "", "");
+    if (tenantId) void loadOrders(1, "", "", "", "");
   }, [tenantId, loadOrders]);
+
+  const handleConfirmOrder = async (orderId: string) => {
+    setSubmittingAction(true);
+    try {
+      await operationsApi.confirmOrder(orderId);
+      toast("Order confirmed and stock reserved", "success");
+      const refreshed = await posApi.getInvoice(orderId);
+      setSelectedOrder(refreshed);
+      await loadOrders(page, search, statusFilter, paymentFilter, channelFilter);
+    } catch (err) {
+      toast(friendlyErrorMessage(err, "Could not confirm order."), "error");
+    } finally {
+      setSubmittingAction(false);
+    }
+  };
+
+  const handleCancelOrder = async (orderId: string) => {
+    const reason = window.prompt("Reason for cancelling this order:", "Customer requested cancellation");
+    if (!reason || reason.trim().length < 3) return;
+    setSubmittingAction(true);
+    try {
+      const res = await operationsApi.cancelOrder(orderId, reason.trim());
+      toast(
+        res.releasedReservedUnits > 0
+          ? `Order cancelled (${res.releasedReservedUnits} reserved unit(s) released)`
+          : "Order cancelled",
+        "info",
+      );
+      const refreshed = await posApi.getInvoice(orderId);
+      setSelectedOrder(refreshed);
+      await loadOrders(page, search, statusFilter, paymentFilter, channelFilter);
+    } catch (err) {
+      toast(friendlyErrorMessage(err, "Could not cancel order."), "error");
+    } finally {
+      setSubmittingAction(false);
+    }
+  };
+
+  const handleRecordPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedOrder) return;
+    const amt = Number(payAmount);
+    if (!amt || amt <= 0) return;
+    setSubmittingAction(true);
+    try {
+      await operationsApi.recordOrderPayment(selectedOrder.id, {
+        method: payMethod,
+        amount: amt,
+        externalReference: payRef.trim() || undefined,
+      });
+      toast("Payment recorded", "success");
+      setShowPayModal(false);
+      setPayRef("");
+      const refreshed = await posApi.getInvoice(selectedOrder.id);
+      setSelectedOrder(refreshed);
+      await loadOrders(page, search, statusFilter, paymentFilter, channelFilter);
+    } catch (err) {
+      toast(friendlyErrorMessage(err, "Could not record payment."), "error");
+    } finally {
+      setSubmittingAction(false);
+    }
+  };
 
   const openOrderDetail = async (id: string, openInvoiceDirectly = false) => {
     try {
@@ -265,21 +352,43 @@ export function AuthenticatedOrdersView({ invoiceFocus = false }: { invoiceFocus
               value={statusFilter}
               onChange={(e) => {
                 setStatusFilter(e.target.value);
-                void loadOrders(1, search, e.target.value, paymentFilter);
+                void loadOrders(1, search, e.target.value, paymentFilter, channelFilter);
               }}
               className="w-36 text-xs"
               aria-label="Filter by status"
             >
               <option value="">All statuses</option>
+              <option value="PENDING">Pending</option>
+              <option value="CONFIRMED">Confirmed</option>
               <option value="COMPLETED">Completed</option>
               <option value="PARTIALLY_RETURNED">Partially returned</option>
               <option value="RETURNED">Returned</option>
+              <option value="CANCELLED">Cancelled</option>
             </Select>
+            {!invoiceFocus && (
+              <Select
+                value={channelFilter}
+                onChange={(e) => {
+                  setChannelFilter(e.target.value);
+                  void loadOrders(1, search, statusFilter, paymentFilter, e.target.value);
+                }}
+                className="w-36 text-xs"
+                aria-label="Filter by channel"
+              >
+                <option value="">All channels</option>
+                <option value="POS">In-store POS</option>
+                <option value="WHATSAPP">WhatsApp</option>
+                <option value="INSTAGRAM">Instagram</option>
+                <option value="FACEBOOK">Facebook</option>
+                <option value="WEBSITE">Website</option>
+                <option value="PHONE">Telephone</option>
+              </Select>
+            )}
             <Select
               value={paymentFilter}
               onChange={(e) => {
                 setPaymentFilter(e.target.value);
-                void loadOrders(1, search, statusFilter, e.target.value);
+                void loadOrders(1, search, statusFilter, e.target.value, channelFilter);
               }}
               className="w-36 text-xs"
               aria-label="Filter by payment method"
@@ -288,7 +397,13 @@ export function AuthenticatedOrdersView({ invoiceFocus = false }: { invoiceFocus
               <option value="CASH">Cash</option>
               <option value="CARD_TERMINAL">Card payment</option>
               <option value="BANK_TRANSFER">Bank transfer</option>
+              <option value="CASH_ON_DELIVERY">Cash on delivery</option>
             </Select>
+            {canManageOrders && !invoiceFocus && (
+              <Button type="button" variant="primary" size="sm" onClick={() => setShowNewOnline(true)}>
+                <Plus className="size-4" aria-hidden /> New online order
+              </Button>
+            )}
           </form>
         }
       >
@@ -334,10 +449,25 @@ export function AuthenticatedOrdersView({ invoiceFocus = false }: { invoiceFocus
                         <p className="text-charcoal">{fmtDateTime(order.createdAt)}</p>
                         <p className="text-muted">{order.cashierName ?? "Staff"}</p>
                       </td>
-                      <td className="px-4 py-3 text-xs text-charcoal">{order.customerName ?? "Walk-in customer"}</td>
-                      <td className="px-4 py-3 text-xs">{formatDisplayLabel(order.paymentMethod)}</td>
+                      <td className="px-4 py-3 text-xs">
+                        <p className="text-charcoal">{order.customerName ?? "Walk-in customer"}</p>
+                        <p className="text-[11px] text-muted">{formatDisplayLabel(order.channel)}</p>
+                      </td>
+                      <td className="px-4 py-3 text-xs">
+                        <p>{formatDisplayLabel(order.paymentMethod)}</p>
+                        <Badge tone={statusTone(order.paymentStatus)} className="mt-1">
+                          {formatDisplayLabel(order.paymentStatus)}
+                        </Badge>
+                      </td>
                       <td className="px-4 py-3">
-                        <Badge tone={statusTone(order.status)}>{formatDisplayLabel(order.status)}</Badge>
+                        <div className="flex flex-col items-start gap-1">
+                          <Badge tone={statusTone(order.status)}>{formatDisplayLabel(order.status)}</Badge>
+                          {order.channel !== "POS" && (
+                            <Badge tone={statusTone(order.fulfillmentStatus)}>
+                              {formatDisplayLabel(order.fulfillmentStatus)}
+                            </Badge>
+                          )}
+                        </div>
                       </td>
                       <td className="num px-4 py-3 text-right font-semibold">
                         {fmtMoney(order.currency, order.grandTotal)}
@@ -413,7 +543,7 @@ export function AuthenticatedOrdersView({ invoiceFocus = false }: { invoiceFocus
 
       {/* Order Detail Modal */}
       <Dialog
-        open={Boolean(selectedOrder) && !showReceiptModal && !showReturnModal}
+        open={Boolean(selectedOrder) && !showReceiptModal && !showReturnModal && !showPayModal}
         onOpenChange={(o) => !o && setSelectedOrder(null)}
       >
         <DialogContent title={`Order ${selectedOrder?.invoiceNumber ?? ""}`} className="max-h-[90vh] max-w-2xl overflow-y-auto">
@@ -427,8 +557,55 @@ export function AuthenticatedOrdersView({ invoiceFocus = false }: { invoiceFocus
                     {selectedOrder.cashierName ?? "Staff"}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Badge tone={statusTone(selectedOrder.status)}>{formatDisplayLabel(selectedOrder.status)}</Badge>
+                  <Badge tone={statusTone(selectedOrder.paymentStatus)}>
+                    {formatDisplayLabel(selectedOrder.paymentStatus)}
+                  </Badge>
+                  <Badge tone={statusTone(selectedOrder.fulfillmentStatus)}>
+                    {formatDisplayLabel(selectedOrder.fulfillmentStatus)}
+                  </Badge>
+                  {canManageOrders && selectedOrder.status === "PENDING" && (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      disabled={submittingAction}
+                      onClick={() => void handleConfirmOrder(selectedOrder.id)}
+                    >
+                      <CheckCircle2 className="size-3.5" aria-hidden /> Confirm &amp; reserve
+                    </Button>
+                  )}
+                  {canManageOrders &&
+                    (selectedOrder.status === "PENDING" || selectedOrder.status === "CONFIRMED") &&
+                    selectedOrder.items.every((i) => i.shippedQuantity === 0) && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={submittingAction}
+                        onClick={() => void handleCancelOrder(selectedOrder.id)}
+                      >
+                        <XCircle className="size-3.5" aria-hidden /> Cancel order
+                      </Button>
+                    )}
+                  {canManageOrders &&
+                    selectedOrder.balanceDue > 0 &&
+                    selectedOrder.status !== "CANCELLED" &&
+                    selectedOrder.status !== "RETURNED" && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setPayAmount(String(selectedOrder.balanceDue));
+                          setPayMethod(selectedOrder.codAmount > 0 ? "CASH_ON_DELIVERY" : "BANK_TRANSFER");
+                          setShowPayModal(true);
+                        }}
+                      >
+                        <CreditCard className="size-3.5" aria-hidden /> Record payment
+                      </Button>
+                    )}
                   <Button
                     type="button"
                     variant="outline"
@@ -465,6 +642,8 @@ export function AuthenticatedOrdersView({ invoiceFocus = false }: { invoiceFocus
                           <p className="font-medium text-charcoal">{item.productName}</p>
                           <p className="text-muted">
                             {item.variantName} · <span className="font-mono">{item.sku}</span>
+                            {item.reservedQuantity > 0 ? ` · ${item.reservedQuantity} reserved` : ""}
+                            {item.shippedQuantity > 0 && selectedOrder.channel !== "POS" ? ` · ${item.shippedQuantity} shipped` : ""}
                             {item.returnedQuantity > 0 ? ` · ${item.returnedQuantity} returned` : ""}
                           </p>
                         </td>
@@ -509,10 +688,22 @@ export function AuthenticatedOrdersView({ invoiceFocus = false }: { invoiceFocus
                       <dd>-{fmtMoney(selectedOrder.currency, selectedOrder.discountTotal)}</dd>
                     </div>
                   )}
+                  {selectedOrder.deliveryCharge > 0 && (
+                    <div className="flex justify-between text-muted">
+                      <dt>Delivery charge</dt>
+                      <dd>{fmtMoney(selectedOrder.currency, selectedOrder.deliveryCharge)}</dd>
+                    </div>
+                  )}
                   <div className="flex justify-between border-t border-line pt-1.5 text-sm font-semibold text-forest">
                     <dt>Grand total</dt>
                     <dd>{fmtMoney(selectedOrder.currency, selectedOrder.grandTotal)}</dd>
                   </div>
+                  {selectedOrder.balanceDue > 0 && (
+                    <div className="flex justify-between text-amber-800">
+                      <dt>Balance due</dt>
+                      <dd>{fmtMoney(selectedOrder.currency, selectedOrder.balanceDue)}</dd>
+                    </div>
+                  )}
                   {selectedOrder.refundedTotal > 0 && (
                     <div className="flex justify-between text-danger">
                       <dt>Refunded</dt>
@@ -650,6 +841,75 @@ export function AuthenticatedOrdersView({ invoiceFocus = false }: { invoiceFocus
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Record Payment Modal */}
+      <Dialog open={showPayModal && Boolean(selectedOrder)} onOpenChange={setShowPayModal}>
+        <DialogContent title={`Record payment · ${selectedOrder?.orderNumber ?? ""}`} className="max-w-md">
+          {selectedOrder && (
+            <form onSubmit={handleRecordPayment} className="space-y-4">
+              <div className="rounded-xl bg-ivory/70 p-3 text-xs">
+                <p className="text-muted">Remaining balance due</p>
+                <p className="num text-base font-bold text-forest">
+                  {fmtMoney(selectedOrder.currency, selectedOrder.balanceDue)}
+                </p>
+              </div>
+              <Field label="Payment method">
+                {(p) => (
+                  <Select
+                    {...p}
+                    value={payMethod}
+                    onChange={(e) => setPayMethod(e.target.value as typeof payMethod)}
+                  >
+                    <option value="BANK_TRANSFER">Bank transfer</option>
+                    <option value="CASH_ON_DELIVERY">Cash on delivery</option>
+                    <option value="CASH">Cash</option>
+                    <option value="CARD_TERMINAL">Card payment</option>
+                  </Select>
+                )}
+              </Field>
+              <Field label={`Amount (${selectedOrder.currency}) *`}>
+                {(p) => (
+                  <Input
+                    {...p}
+                    required
+                    type="number"
+                    min="0.01"
+                    max={selectedOrder.balanceDue}
+                    step="0.01"
+                    value={payAmount}
+                    onChange={(e) => setPayAmount(e.target.value)}
+                  />
+                )}
+              </Field>
+              <Field label="Reference (optional)">
+                {(p) => (
+                  <Input
+                    {...p}
+                    value={payRef}
+                    onChange={(e) => setPayRef(e.target.value)}
+                    placeholder="Bank slip or courier receipt reference"
+                  />
+                )}
+              </Field>
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => setShowPayModal(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" variant="primary" size="sm" disabled={submittingAction}>
+                  {submittingAction ? "Saving…" : "Record payment"}
+                </Button>
+              </div>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <NewOnlineOrderDialog
+        open={showNewOnline}
+        onOpenChange={setShowNewOnline}
+        currency={currency}
+        onCreated={() => void loadOrders(1, search, statusFilter, paymentFilter, channelFilter)}
+      />
     </div>
   );
 }

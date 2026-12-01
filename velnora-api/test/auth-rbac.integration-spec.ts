@@ -359,6 +359,8 @@ describe("Phase 3.2 Auth, Sessions, Tenant Isolation & RBAC (Live PostgreSQL)", 
     await request(app.getHttpServer()).patch("/api/v1/tenants/current").set("Authorization", `Bearer ${manager.accessToken}`).send({ taxRate: 12 }).expect(403);
     await request(app.getHttpServer()).patch("/api/v1/tenants/current").set("Authorization", `Bearer ${staff.accessToken}`).send({ taxRate: 12 }).expect(403);
     await request(app.getHttpServer()).patch("/api/v1/tenants/current").set("Authorization", `Bearer ${cashier.accessToken}`).send({ taxRate: 12 }).expect(403);
+    // Restore default seeded taxRate=0 so subsequent suites are order-independent
+    await request(app.getHttpServer()).patch("/api/v1/tenants/current").set("Authorization", `Bearer ${owner.accessToken}`).send({ taxRate: 0 }).expect(200);
 
     // Audit logs (requires audit.read): Owner 200; Manager 403
     await request(app.getHttpServer()).get("/api/v1/tenants/current/audit-logs").set("Authorization", `Bearer ${owner.accessToken}`).expect(200);

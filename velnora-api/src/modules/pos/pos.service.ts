@@ -733,6 +733,15 @@ export class PosService {
         data: { nextInvoiceSeq: seq + 1 },
       });
 
+      let customerRecord: { id: string; fullName: string; phone: string | null } | null = null;
+      if (dto.customerId) {
+        customerRecord = await tx.customer.findFirst({
+          where: { id: dto.customerId, tenantId: auth.tenantId, isActive: true },
+          select: { id: true, fullName: true, phone: true },
+        });
+        if (!customerRecord) throw new NotFoundException("Selected customer not found.");
+      }
+
       // 10. Create SalesOrder + immutable SalesOrderItems
       const orderId = randomUUID();
       const order = await tx.salesOrder.create({
@@ -745,11 +754,13 @@ export class PosService {
           registerId: activeShift?.registerId ?? dto.registerId ?? null,
           shiftId: activeShift?.id ?? null,
           cashierUserId: auth.userId,
-          customerName: dto.customerName?.trim() || null,
-          customerPhone: dto.customerPhone?.trim() || null,
+          customerId: customerRecord?.id ?? null,
+          customerName: dto.customerName?.trim() || customerRecord?.fullName || null,
+          customerPhone: dto.customerPhone?.trim() || customerRecord?.phone || null,
           channel: dto.channel ?? "POS",
           status: "COMPLETED",
           paymentStatus: "PAID",
+          fulfillmentStatus: "DELIVERED",
           currency: tenant.currency,
           subtotal: fromCents(subtotalCents),
           discountTotal: fromCents(totalDiscountCents),
@@ -778,6 +789,7 @@ export class PosService {
             variantName: line.variant.name,
             sku: line.variant.sku,
             quantity: line.quantity,
+            shippedQuantity: line.quantity,
             unitPrice: fromCents(line.unitPriceCents),
             unitCost: fromCents(line.unitCostCents),
             lineDiscount: fromCents(line.totalLineDiscountCents),
